@@ -66,12 +66,13 @@ export default function ProfitHistory({ excludedWorkerIds, onSelectRange, revisi
         </div>
         {!report.total.count && <p>합산 가능한 현장이 없습니다.{report.total.pending > 0 ? ' 미확정 금액을 확인해주세요.' : ''}</p>}
         <div className={styles.muted}>월별 매출 · 막대나 월을 누르면 해당 월 현장 내역으로 이동합니다.</div>
-        <div className={styles.chartScroll}><div className={styles.chart}>
+        <details className={styles.chartDetails}><summary>월별 매출 그래프 보기</summary><div className={styles.chartScroll}><div className={styles.chart}>
           {report.months.map(m => <button type="button" className={styles.bar} key={m.month} aria-label={`${m.month}월 매출 ${won(m.revenue)}, 현장 내역 보기`} onClick={() => onSelectRange(monthRange(year, m.month))}>
             <span>{Math.round(m.revenue / 10000).toLocaleString('ko-KR')}만</span><i style={{height:`${Math.max(0, m.revenue) / maximum * 120}px`}}/><span>{m.month}월</span>
           </button>)}
-        </div></div>
-        <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="월별 상세 표, 가로 스크롤 가능"><table className={styles.table}>
+        </div></div></details>
+        <div className={styles.monthList}>{report.months.filter(m => m.count || m.pending).length === 0 ? <p>등록된 현장이 없습니다.</p> : report.months.filter(m => m.count || m.pending).map(m => <div key={m.month} className={styles.monthCard}><button type="button" className={styles.monthButton} onClick={() => onSelectRange(monthRange(year, m.month))}><span><strong>{m.month}월</strong><small>현장 {m.count}건{m.pending ? ` · 미확정 ${m.pending}건 제외` : ""}</small></span><span><strong>{won(m.revenue)}</strong><small>매출 · 현장 보기 ›</small></span></button><div className={styles.monthProfit}>예상 수익 <strong>{won(m.profit)}</strong><span>수익률 {percent(m.profit,m.revenue)}</span></div><details><summary>비용 자세히</summary><div className={styles.costs}><span>인건비 {won(m.labor)}</span><span>자재비¹ {won(m.material)}</span><span>경비 {won(m.expense)}</span></div></details></div>)}</div>
+        <details className={styles.fullTable}><summary>12개월 전체 표 보기</summary><div className={styles.tableScroll} tabIndex={0} role="region" aria-label="월별 상세 표, 가로 스크롤 가능"><table className={styles.table}>
           <caption>{year}년 월별 상세 · 금액 단위 원</caption>
           <thead><tr>{['월','매출','인건비','자재비¹','경비','예상 수익','수익률','현장 / 미확정'].map(t => <th key={t} scope="col">{t}</th>)}</tr></thead>
           <tbody>{report.months.map(m => <tr key={m.month}>
@@ -80,7 +81,7 @@ export default function ProfitHistory({ excludedWorkerIds, onSelectRange, revisi
             <td>{percent(m.profit,m.revenue)}</td><td>{m.count} / {m.pending}</td>
           </tr>)}</tbody>
           <tfoot><tr><th scope="row">연간 합계</th>{['revenue','labor','material','expense','profit'].map(k => <td key={k}>{report.total[k].toLocaleString('ko-KR')}</td>)}<td>{percent(report.total.profit,report.total.revenue)}</td><td>{report.total.count} / {report.total.pending}</td></tr></tfoot>
-        </table></div>
+        </table></div></details>
         <p className={styles.muted}>¹ 자재비 부가세 포함 예상액. 검수금액 우선, 없으면 계약금액을 적용합니다. 미확정 현장은 매출·비용·수익 합계에서 제외합니다. 본사 공통비와 매출 부가세 정산은 별도입니다.</p>
         <button type="button" onClick={() => onSelectRange({from:`${year}-01-01`,to:`${year}-12-31`})}>{year}년 전체 현장 보기 →</button>
       </>}
