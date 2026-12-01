@@ -1,0 +1,24 @@
+.panel { border:1px solid #dce7df; border-radius:20px; padding:18px; background:#f8fbf8; min-width:0; }
+.heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.heading h3 { margin:0; font-size:19px; color:#234d3b; }
+.controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.panel button,.panel select { min-height:44px; border:1px solid #c5d4ca; border-radius:10px; background:white; color:#244b3b; padding:8px 12px; font:inherit; cursor:pointer; }
+.panel button:disabled { opacity:.5; cursor:wait; }
+.panel button:focus-visible,.panel select:focus-visible { outline:3px solid #6cae8a; outline-offset:2px; }
+.muted { color:#586b60; font-size:12px; line-height:1.7; }
+.cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:16px 0; }
+.card { padding:14px; background:white; border:1px solid #e2e9e4; border-radius:14px; min-width:0; }
+.card span { display:block; color:#586b60; font-size:12px; margin-bottom:6px; }
+.card strong { display:block; font-size:clamp(16px,3vw,22px); overflow-wrap:anywhere; }
+.card small { display:block; margin-top:6px; color:#586b60; }
+.negative { color:#b42318; }
+.chartScroll,.tableScroll { overflow-x:auto; margin-top:16px; }
+.chart { min-width:520px; display:flex; gap:8px; height:180px; align-items:stretch; }
+.panel .bar { flex:1; min-width:32px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding:4px 0; background:transparent; border:0; border-radius:4px; font-size:11px; }
+.bar i { display:block; background:#42775a; width:70%; min-height:2px; border-radius:4px 4px 0 0; margin:4px 0; }
+.table { width:100%; min-width:680px; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+.table caption { text-align:left; font-weight:700; padding:10px 0; }
+.table th,.table td { padding:10px 8px; text-align:right; border-bottom:1px solid #e0e8e2; white-space:nowrap; }
+.table th:first-child,.table td:first-child { text-align:left; }
+.table tfoot { font-weight:800; background:#edf4ee; }
+@media(min-width:760px) { .cards { grid-template-columns:repeat(4,minmax(0,1fr)); } }

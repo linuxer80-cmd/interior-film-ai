@@ -5,11 +5,12 @@ import { revenueSourceLabel } from "../../lib/siteRevenue.mjs";
 import { materialVatEstimate, profitAfterMaterialVat, allocateMaterialVatRows } from "../../lib/materialVatEstimate.mjs";
 import { profitState } from "../../lib/settlementFlow.mjs";
 
+import ProfitHistory from "./ProfitHistory";
 import useProfitExclusions from "./useProfitExclusions";
 import LaborPayments from "./LaborPayments";
 import LaborCostSettings from "./LaborCostSettings";
 import ToolIllustration from "../components/ui/ToolIllustration";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { tradeApi } from "../components/TradeClients";
 
@@ -283,10 +284,13 @@ function profitView(source, excludedWorkerIds) {
 }
 
 export default function ProfitTab() {
+  const loadSequence = useRef(0);
   const [view, setView] = useState("summary");
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(today);
   const [rawData, setData] = useState(null);
+  const [historyRevision, setHistoryRevision] = useState(0);
+  const [loadedRange, setLoadedRange] = useState(null);
 
   const [tradeData, setTradeData] = useState(null);
   const [tradeError, setTradeError] = useState("");
@@ -340,9 +344,12 @@ export default function ProfitTab() {
     return result;
   }
 
-  async function load() {
-    if (!from || !to || from > to) {
+  async function load(range = { from, to }) {
+    const sequence = ++loadSequence.current;
+    const { from: start, to: end } = range;
+    if (!start || !end || start > end) {
       setError("조회 기간을 확인해주세요.");
+      setLoading(false);
       return;
     }
 
@@ -354,16 +361,19 @@ export default function ProfitTab() {
         request(
           "GET",
           null,
-          `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+          `?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`
         ),
         tradeApi(),
       ]);
+
+      if (sequence !== loadSequence.current) return;
 
       if (profitResult.status === "rejected") {
         throw profitResult.reason;
       }
 
       setData(profitResult.value);
+      setLoadedRange({ from: start, to: end });
       setSitePage(0);
 
       if (tradeResult.status === "fulfilled") {
@@ -377,15 +387,17 @@ export default function ProfitTab() {
         );
       }
     } catch (cause) {
+      if (sequence !== loadSequence.current) return;
       setError(cause.message);
       setData(null);
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }
 
   useEffect(() => {
     load();
+    return () => { loadSequence.current++; };
   }, []);
 
   const tradeLookup = new Map(
@@ -483,6 +495,7 @@ export default function ProfitTab() {
       setAmount("");
       setDescription("");
       setWorker("");
+      setHistoryRevision(value => value + 1);
       await load();
     } catch (cause) {
       setError(cause.message);
@@ -499,6 +512,7 @@ export default function ProfitTab() {
 
     try {
       await request("DELETE", { id });
+      setHistoryRevision(value => value + 1);
       await load();
     } catch (cause) {
       setError(cause.message);
@@ -537,8 +551,12 @@ export default function ProfitTab() {
     <section style={{ display: "grid", gap: 14 }}>
       <div style={card}>
         <h2 style={{ margin: "0 0 8px" }}>📊 현장 수익</h2>
+        <ProfitHistory excludedWorkerIds={excludedWorkerIds} revision={historyRevision} onSelectRange={range => {
+          setFrom(range.from); setTo(range.to); setView("sites"); setSiteScope("all"); setClientFilter("all"); setSelected(""); load(range);
+          setTimeout(() => document.getElementById("profit-period-details")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+        }} />
 
-        <p
+        <details style={{marginTop:14}}><summary style={{cursor:"pointer",fontSize:13}}>매출·수익 계산 기준</summary><p
           style={{
             color: "#475569",
             fontSize: 13,
@@ -548,8 +566,12 @@ export default function ProfitTab() {
           시공 시작일 기준 등록 매출에서 인건비·자재비·경비를 뺀 예상 수익입니다. 자재비는 부가세 별도로 가정해 10%를 더합니다.
           최신 완료보고서의 검수금액을 최종 매출로 적용하고, 검수금액이 없으면 계약금액을 적용합니다.
           검수 대기·반려 보고서의 금액은 반영하지 않습니다. 매출과 자재 단가의 부가세 포함 여부에 따라 실제 수익은 다를 수 있으며, 입금·매출 부가세 정산·본사 공통비는 별도입니다.
-        </p>
+        </p></details>
 
+        <div id="profit-period-details" style={{scrollMarginTop:100,marginTop:16}}>
+          <strong>기간별 상세 조회</strong>
+          {loadedRange && <p style={{fontSize:12,color:"#64748b"}}>표시 중인 기간: {loadedRange.from} ~ {loadedRange.to}{loading ? " · 새 기간 조회 중" : ""}</p>}
+        </div>
         <div
           style={{
             display: "flex",
@@ -582,7 +604,7 @@ export default function ProfitTab() {
 
           <button
             type="button"
-            onClick={load}
+            onClick={() => load()}
             disabled={loading}
             style={{
               ...field,
@@ -689,7 +711,7 @@ export default function ProfitTab() {
           </p>
         </details>
 
-        <LaborCostSettings onClose={load} />
+        <LaborCostSettings onClose={() => { setHistoryRevision(value => value + 1); load(); }} />
 
         {error && (
           <p role="alert" style={{ color: "#b91c1c" }}>
