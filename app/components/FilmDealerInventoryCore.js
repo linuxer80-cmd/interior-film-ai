@@ -104,6 +104,7 @@ export default function FilmDealerInventory() {
   const epoch = useRef(0);
   const searchEpoch = useRef(0);
   const mounted = useRef(false);
+  const retryConnection = useRef(null);
   const pending = useRef(null);
 
   const [draftKey, setDraftKey] = useState("");
@@ -190,22 +191,36 @@ export default function FilmDealerInventory() {
     registering,
   ]);
 
-  async function refresh() {
+  const needsPrices = tab === "receive" || tab === "dealers";
+  const hasPrices = Array.isArray(data?.prices);
+
+  async function refresh(view = needsPrices ? "details" : "stock") {
     const version = ++epoch.current;
 
     try {
-      const result = await reportRequest("/api/film-dealers");
+      setError("");
+      const result = await reportRequest(`/api/film-dealers?view=${view}`, undefined, {
+        signal: AbortSignal.timeout(15000),
+      });
 
       if (mounted.current && epoch.current === version) {
-        setData(result);
+        setData(current => view === "details"
+          ? { ...current, dealers: result.dealers, prices: result.prices }
+          : { ...current, ...result, prices: current?.prices });
         setError("");
       }
     } catch (e) {
       if (mounted.current && epoch.current === version) {
-        setError(e.message);
+        setError(e.name === "TimeoutError"
+          ? "필름 재고 조회 시간이 초과되었습니다. 새로고침으로 다시 시도해주세요."
+          : e.message);
       }
     }
   }
+
+  useEffect(() => {
+    if (draftKey && needsPrices && !hasPrices) refresh("details");
+  }, [draftKey, needsPrices, hasPrices]);
 
   useEffect(() => {
     mounted.current = true;
@@ -275,7 +290,9 @@ export default function FilmDealerInventory() {
           throw Error("활성 관리자 계정의 회사 정보를 확인해주세요.");
         }
 
-        const result = await reportRequest("/api/film-dealers");
+        const result = await reportRequest("/api/film-dealers?view=stock", undefined, {
+          signal: AbortSignal.timeout(15000),
+        });
 
         if (!mounted.current || version !== epoch.current) return;
 
@@ -357,11 +374,21 @@ export default function FilmDealerInventory() {
         setData(result);
       } catch (e) {
         if (mounted.current && version === epoch.current) {
-          setError(e.message);
+          setError(e.name === "TimeoutError"
+            ? "필름 재고 조회 시간이 초과되었습니다. 새로고침으로 다시 시도해주세요."
+            : e.message);
           userRef.current = undefined;
         }
       }
     }
+
+    retryConnection.current = () => supabase.auth.getSession().then(
+      ({ data: authData, error: authError }) => {
+        if (!mounted.current) return;
+        if (authError) setError(authError.message);
+        else connect(authData.session?.user?.id || null);
+      }
+    );
 
     const { data: auth } = supabase.auth.onAuthStateChange(
       (event, session) => {
@@ -382,13 +409,7 @@ export default function FilmDealerInventory() {
       }
     );
 
-    supabase.auth.getSession().then(
-      ({ data: authData, error: authError }) => {
-        if (!mounted.current) return;
-        if (authError) setError(authError.message);
-        else connect(authData.session?.user?.id || null);
-      }
-    );
+    retryConnection.current();
 
     const flush = () => persistDraft();
 
@@ -778,7 +799,7 @@ export default function FilmDealerInventory() {
         <h1>필름 재고</h1>
         <button
           disabled={busy || receiptPending}
-          onClick={refresh}
+          onClick={() => draftKey ? refresh() : retryConnection.current?.()}
         >
           새로고침
         </button>
@@ -799,7 +820,7 @@ export default function FilmDealerInventory() {
           <button
             key={key}
             aria-pressed={tab === key}
-            disabled={busy || receiptPending}
+            disabled={!draftKey || busy || receiptPending}
             onClick={() => {
               setTab(key);
               setReturnId("");
@@ -823,9 +844,9 @@ export default function FilmDealerInventory() {
         <p role="alert" className="error">{draftWarning}</p>
       )}
 
-      {!data && !error && <p>불러오는 중…</p>}
+      {(!data || (needsPrices && !hasPrices)) && !error && <p>불러오는 중…</p>}
 
-      {data && (
+      {data && (!needsPrices || hasPrices) && (
         <fieldset disabled={busy || receiptPending}>
           {tab === "dealers" && (
             <article>
@@ -1643,7 +1664,7 @@ export default function FilmDealerInventory() {
         </fieldset>
       )}
 
-      {data &&
+      {data && hasPrices &&
         tab === "receive" &&
         selected &&
         savedPrice &&
