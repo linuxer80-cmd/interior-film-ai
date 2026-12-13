@@ -44,7 +44,9 @@ async function handle(request) {
     let body;
 
     if (request.method === "GET") {
+      const view = new URL(request.url).searchParams.get("view");
       body = { action: "get" };
+      if (view === "stock" || view === "details") body.inventoryView = view;
     } else {
       const raw = await request.text();
 
@@ -134,6 +136,9 @@ async function handle(request) {
     return reply(result.data);
   } catch (error) {
     console.error("film-dealers", error.code || "request failed");
+    if (request.method === "GET" && error.code === "57014") {
+      return reply({ error: "필름 재고 조회 시간이 초과되었습니다. 새로고침으로 다시 시도해주세요." }, 504);
+    }
 
     return reply(
       {
