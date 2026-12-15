@@ -19,6 +19,9 @@ export const metadata = {
 
   verification: {
     google: "여기에_구글_인증값",
+    other: {
+      "naver-site-verification": "c78d91d28668aba9f46861f4c71710e8ab4ea746",
+    },
   },
 };
 
