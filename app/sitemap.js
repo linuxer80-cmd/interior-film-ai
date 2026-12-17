@@ -23,12 +23,27 @@ export default async function sitemap() {
         .select("slug")
         .eq("is_active", true)
         .limit(500);
-      for (const company of data || []) {
-        if (!/^[a-z0-9-]{1,100}$/.test(company.slug || "")) continue;
+      const companies = (data || []).filter((c) => /^[a-z0-9-]{1,100}$/.test(c.slug || ""));
+      for (const company of companies) {
         routes.push(
           { url: `${BASE_URL}/estimate/${company.slug}`, changeFrequency: "weekly", priority: 0.9 },
           { url: `${BASE_URL}/estimate/${company.slug}/faq`, changeFrequency: "monthly", priority: 0.7 }
         );
+      }
+      const { data: cases } = await db
+        .from("company_public_cases")
+        .select("id,companies!inner(slug)")
+        .eq("is_published", true)
+        .eq("companies.is_active", true)
+        .limit(1000);
+      for (const item of cases || []) {
+        const slug = item.companies?.slug;
+        if (!slug || !item.id) continue;
+        routes.push({
+          url: `${BASE_URL}/estimate/${slug}/cases/${item.id}`,
+          changeFrequency: "monthly",
+          priority: 0.6,
+        });
       }
     } catch {
       // 업체 목록을 못 불러오면 기본 경로만 제공합니다.
