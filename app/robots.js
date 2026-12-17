@@ -5,7 +5,7 @@ export default function robots() {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/gibun", "/samples", "/estimate/"],
+        allow: ["/", "/gibun", "/samples", "/faq", "/estimate/"],
         disallow: ["/admin/", "/api/", "/customer/", "/worker/", "/dealer/", "/super-admin/", "/account/", "/login", "/signup"],
       },
     ],
