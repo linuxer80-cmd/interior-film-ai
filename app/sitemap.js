@@ -1,0 +1,39 @@
+import { createClient } from "@supabase/supabase-js";
+
+const BASE_URL = "https://interior-film-ai.vercel.app";
+
+export const dynamic = "force-dynamic";
+
+export default async function sitemap() {
+  const routes = [
+    { url: `${BASE_URL}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${BASE_URL}/samples`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${BASE_URL}/faq`, changeFrequency: "monthly", priority: 0.8 },
+  ];
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && key) {
+    try {
+      const db = createClient(url, key, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data } = await db
+        .from("companies")
+        .select("slug")
+        .eq("is_active", true)
+        .limit(500);
+      for (const company of data || []) {
+        if (!/^[a-z0-9-]{1,100}$/.test(company.slug || "")) continue;
+        routes.push(
+          { url: `${BASE_URL}/estimate/${company.slug}`, changeFrequency: "weekly", priority: 0.9 },
+          { url: `${BASE_URL}/estimate/${company.slug}/faq`, changeFrequency: "monthly", priority: 0.7 }
+        );
+      }
+    } catch {
+      // 업체 목록을 못 불러오면 기본 경로만 제공합니다.
+    }
+  }
+
+  return routes.map((route) => ({ ...route, lastModified: new Date() }));
+}
