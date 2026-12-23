@@ -109,8 +109,8 @@ export default function WorkerMonthlyPay({
       <div className={styles.heading}>
         <h2 id="monthly-pay-title">
           {month === currentMonth
-            ? "이번 달 누적금액"
-            : "월별 근무 금액"}
+            ? "이번 달 정산"
+            : "월별 정산"}
         </h2>
 
         <button
@@ -166,8 +166,9 @@ export default function WorkerMonthlyPay({
 
       {data && (
         <>
+          <p className={styles.note}>받을 금액</p>
           <p className={styles.total}>
-            {won(data.totals.totalAmount)}
+            {won(data.totals.remainingAmount)}
           </p>
 
           <div className={styles.days}>
@@ -211,8 +212,14 @@ export default function WorkerMonthlyPay({
               </dd>
             </div>
             <div><dt>본인 지출 경비</dt><dd>+ {won(data.totals.expenseAmount)}</dd></div>
-            <div><dt>지급받은 금액</dt><dd>− {won(data.totals.paidAmount)}</dd></div>
-            <div><dt>입금 예정액</dt><dd>{won(data.totals.remainingAmount)}</dd></div>
+            <div>
+              <dt>총 정산 금액</dt>
+              <dd>{won(data.totals.totalAmount)}</dd>
+            </div>
+            <div>
+              <dt>지급받은 금액</dt>
+              <dd>{won(data.totals.paidAmount)}</dd>
+            </div>
           </dl>
           <details><summary>경비 내역 · {won(data.totals.expenseAmount)}</summary>
             {data.companies.map(company => <div key={company.companyId}><b>{company.companyName}</b>{(company.expenseEntries || []).map(row => <p key={row.id}>{row.expense_date} · {(row.description || "경비").replace(/^(?:수익관리\/경비: |완료보고\/)/, "")} · {won(row.amount)}</p>)}</div>)}
@@ -250,10 +257,15 @@ export default function WorkerMonthlyPay({
                     {company.companyName}
                   </strong>
                   <strong>
-                    {won(company.totalAmount)}
+                    받을 금액 {won(company.remainingAmount)}
                   </strong>
                 </div>
               )}
+
+              <p className={styles.note}>
+                총 정산 {won(company.totalAmount)} · 지급받은 금액{" "}
+                {won(company.paidAmount)}
+              </p>
 
               {data.companies.length > 1 && (
                 <p className={styles.note}>
@@ -366,7 +378,7 @@ export default function WorkerMonthlyPay({
             완료 여부와 관계없이 실제 근무일이 이 달인
             승인 기록을 합산합니다. 관리자 지급 관리의
             현장 시작월 기준과는 다를 수 있습니다.
-            경비는 사용월 기준으로 합산하며, 등록된 지급액을 차감해 입금 예정액을 표시합니다.
+            경비는 사용월 기준으로 합산하며, 등록된 지급액을 차감해 받을 금액을 표시합니다.
           </p>
 
           {data.companies.length > 1 && (

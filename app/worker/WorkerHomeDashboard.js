@@ -68,9 +68,8 @@ const menus = [
   {
     id: "pay",
     icon: "money",
-    title: "근무금액",
-    subtitle:
-      "오늘의 노력, 정확한 정산으로",
+    title: "받을 금액",
+    subtitle: "월별 정산과 지급 내역 확인",
   },
 ];
 
