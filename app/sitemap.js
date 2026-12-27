@@ -20,15 +20,27 @@ export default async function sitemap() {
       });
       const { data } = await db
         .from("companies")
-        .select("slug")
+        .select("id,slug")
         .eq("is_active", true)
         .limit(500);
-      const companies = (data || []).filter((c) => /^[a-z0-9-]{1,100}$/.test(c.slug || ""));
+      const activeCompanies = (data || []).filter((company) =>
+        /^[a-z0-9-]{1,100}$/.test(company.slug || "")
+      );
+      if (!activeCompanies.length) return routes;
+
+      const { data: profiles } = await db
+        .from("company_public_profiles")
+        .select("company_id")
+        .eq("is_published", true)
+        .in("company_id", activeCompanies.map((company) => company.id));
+      const publishedIds = new Set((profiles || []).map((profile) => profile.company_id));
+      const companies = activeCompanies.filter((company) => publishedIds.has(company.id));
+      const publishedSlugs = new Set(companies.map((company) => company.slug));
       for (const company of companies) {
-        routes.push(
-          { url: `${BASE_URL}/estimate/${company.slug}`, changeFrequency: "weekly", priority: 0.9 },
-          { url: `${BASE_URL}/estimate/${company.slug}/faq`, changeFrequency: "monthly", priority: 0.7 }
-        );
+        if (company.slug !== "gibun") {
+          routes.push({ url: `${BASE_URL}/estimate/${company.slug}`, changeFrequency: "weekly", priority: 0.9 });
+        }
+        routes.push({ url: `${BASE_URL}/estimate/${company.slug}/faq`, changeFrequency: "monthly", priority: 0.7 });
       }
       const { data: cases } = await db
         .from("company_public_cases")
@@ -38,7 +50,7 @@ export default async function sitemap() {
         .limit(1000);
       for (const item of cases || []) {
         const slug = item.companies?.slug;
-        if (!slug || !item.id) continue;
+        if (!publishedSlugs.has(slug) || !item.id) continue;
         routes.push({
           url: `${BASE_URL}/estimate/${slug}/cases/${item.id}`,
           changeFrequency: "monthly",
@@ -50,5 +62,5 @@ export default async function sitemap() {
     }
   }
 
-  return routes.map((route) => ({ ...route, lastModified: new Date() }));
+  return routes;
 }
