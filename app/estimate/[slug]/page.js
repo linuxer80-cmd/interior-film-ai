@@ -11,7 +11,7 @@ export async function generateMetadata({ params }) {
   const profile = homepage?.profile;
 
   if (!company) {
-    return { title: "인테리어필름 사진 견적" };
+    return { title: "인테리어필름 사진 견적", robots: { index: false } };
   }
 
   const name = profile?.business_name || company.company_name;
@@ -24,7 +24,8 @@ export async function generateMetadata({ params }) {
   return {
     title,
     description,
-    alternates: { canonical: `/estimate/${normalized}` },
+    alternates: { canonical: normalized === "gibun" ? "/" : `/estimate/${normalized}` },
+    ...(!profile && normalized !== "gibun" ? { robots: { index: false } } : {}),
     openGraph: { title, description, type: "website", locale: "ko_KR", siteName: name },
   };
 }
