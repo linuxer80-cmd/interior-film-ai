@@ -145,6 +145,11 @@ export default function CompanyHomepageContent({ homepage }) {
 
       <section>
         <h2>자주 묻는 질문</h2>
+        <p>
+          <a href={`/estimate/${homepage.company.slug}/faq`}>
+            {name}의 견적·시공 질문 더 보기
+          </a>
+        </p>
 
         <details className={styles.faq}>
           <summary>사진 견적이 최종 금액인가요?</summary>
