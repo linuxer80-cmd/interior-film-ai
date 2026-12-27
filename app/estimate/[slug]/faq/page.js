@@ -48,10 +48,11 @@ export async function generateMetadata({ params }) {
   const { slug = "" } = await params;
   const homepage = await loadCustomerHomepage(String(slug).trim().toLowerCase());
   const info = companyInfo(homepage);
-  if (!info) return { title: "자주 묻는 질문" };
+  if (!info) return { title: "자주 묻는 질문", robots: { index: false } };
   return {
     title: `${info.name} 인테리어필름 자주 묻는 질문`,
     description: `${info.name}이 답하는 싱크대 필름 비용, 기간, 견적 방법, 시공 지역 자주 묻는 질문입니다.`,
+    ...(!homepage.profile ? { robots: { index: false } } : {}),
     alternates: { canonical: `/estimate/${String(slug).trim().toLowerCase()}/faq` },
   };
 }
