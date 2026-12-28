@@ -69,22 +69,44 @@
 .paySummary {
   background: #204f3e;
   color: #fff;
-  border-radius: 16px;
-  padding: 16px;
+  border-radius: 12px;
+  padding: 0 12px;
 }
 
-.payLabel {
-  font-size: 14px;
-  font-weight: 700;
-  margin: 0;
+.paySummary > summary.payToggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 0;
+  color: inherit;
+  list-style: none;
 }
 
-.total {
-  font-size: clamp(28px, 8vw, 40px);
-  font-weight: 850;
-  letter-spacing: -.03em;
-  margin: 4px 0 14px;
-  overflow-wrap: anywhere;
+.payToggle::-webkit-details-marker {
+  display: none;
+}
+
+.payToggle::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.paySummary[open] .payToggle::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.payToggle strong {
+  font-size: clamp(15px, 5vw, 20px);
+}
+
+.paySummary .payAmounts {
+  padding-bottom: 12px;
 }
 
 .payAmounts,
