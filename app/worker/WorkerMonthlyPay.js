@@ -166,61 +166,67 @@ export default function WorkerMonthlyPay({
 
       {data && (
         <>
-          <p className={styles.note}>받을 금액</p>
-          <p className={styles.total}>
-            {won(data.totals.remainingAmount)}
-          </p>
+          <div className={styles.paySummary}>
+            <p className={styles.payLabel}>아직 받을 금액</p>
+            <p className={styles.total}>{won(data.totals.remainingAmount)}</p>
 
-          <div className={styles.days}>
-            <div>
-              <span>팀장 근무</span>
-              <strong>
-                {data.totals.leaderDays}일
-              </strong>
-            </div>
-
-            <div>
-              <span>일반 시공</span>
-              <strong>
-                {data.totals.memberDays}일
-              </strong>
-            </div>
+            <dl className={styles.payAmounts}>
+              <div>
+                <dt>총 정산액</dt>
+                <dd>{won(data.totals.totalAmount)}</dd>
+              </div>
+              <div>
+                <dt>지급받은 금액</dt>
+                <dd>{won(data.totals.paidAmount)}</dd>
+              </div>
+            </dl>
           </div>
 
-          <dl className={styles.breakdown}>
-            <div>
-              <dt>기본 일당 합계</dt>
-              <dd>
-                {won(data.totals.baseAmount)}
-              </dd>
+          <details className={styles.calculation}>
+            <summary>정산 계산 내역</summary>
+            <div className={styles.days}>
+              <div>
+                <span>팀장 근무</span>
+                <strong>
+                  {data.totals.leaderDays}일
+                </strong>
+              </div>
+
+              <div>
+                <span>일반 시공</span>
+                <strong>
+                  {data.totals.memberDays}일
+                </strong>
+              </div>
             </div>
 
-            <div>
-              <dt>팀장수당 합계</dt>
-              <dd>
-                + {won(data.totals.allowanceAmount)}
-              </dd>
-            </div>
+            <dl className={styles.breakdown}>
+              <div>
+                <dt>기본 일당 합계</dt>
+                <dd>
+                  {won(data.totals.baseAmount)}
+                </dd>
+              </div>
 
-            <div>
-              <dt>승인된 연장근무</dt>
-              <dd>
-                +{" "}
-                {won(
-                  data.totals.overtimeAmount || 0
-                )}
-              </dd>
-            </div>
-            <div><dt>본인 지출 경비</dt><dd>+ {won(data.totals.expenseAmount)}</dd></div>
-            <div>
-              <dt>총 정산 금액</dt>
-              <dd>{won(data.totals.totalAmount)}</dd>
-            </div>
-            <div>
-              <dt>지급받은 금액</dt>
-              <dd>{won(data.totals.paidAmount)}</dd>
-            </div>
-          </dl>
+              <div>
+                <dt>팀장수당 합계</dt>
+                <dd>
+                  + {won(data.totals.allowanceAmount)}
+                </dd>
+              </div>
+
+              <div>
+                <dt>승인된 연장근무</dt>
+                <dd>
+                  +{" "}
+                  {won(
+                    data.totals.overtimeAmount || 0
+                  )}
+                </dd>
+              </div>
+              <div><dt>본인 지출 경비</dt><dd>+ {won(data.totals.expenseAmount)}</dd></div>
+            </dl>
+          </details>
           <details><summary>경비 내역 · {won(data.totals.expenseAmount)}</summary>
             {data.companies.map(company => <div key={company.companyId}><b>{company.companyName}</b>{(company.expenseEntries || []).map(row => <p key={row.id}>{row.expense_date} · {(row.description || "경비").replace(/^(?:수익관리\/경비: |완료보고\/)/, "")} · {won(row.amount)}</p>)}</div>)}
           </details>
@@ -249,23 +255,18 @@ export default function WorkerMonthlyPay({
               className={styles.company}
               key={company.companyId}
             >
-              {(
-                <div
-                  className={styles.companyHeading}
-                >
-                  <strong>
-                    {company.companyName}
-                  </strong>
-                  <strong>
-                    받을 금액 {won(company.remainingAmount)}
-                  </strong>
+              <div className={styles.companyHeading}>
+                <strong>{company.companyName}</strong>
+                <div className={styles.companyBalance}>
+                  <span>아직 받을 금액</span>
+                  <strong>{won(company.remainingAmount)}</strong>
                 </div>
-              )}
+              </div>
 
-              <p className={styles.note}>
-                총 정산 {won(company.totalAmount)} · 지급받은 금액{" "}
-                {won(company.paidAmount)}
-              </p>
+              <dl className={styles.companyAmounts}>
+                <div><dt>총 정산액</dt><dd>{won(company.totalAmount)}</dd></div>
+                <div><dt>지급받은 금액</dt><dd>{won(company.paidAmount)}</dd></div>
+              </dl>
 
               {data.companies.length > 1 && (
                 <p className={styles.note}>
