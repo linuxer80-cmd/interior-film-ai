@@ -145,8 +145,29 @@ export async function GET(request) {
       return json({ error: auth.error }, auth.status);
     }
 
-    const month = new URL(request.url)
-      .searchParams.get("month");
+    const params = new URL(request.url).searchParams;
+    if (params.get("requests") === "1") {
+      const { data: requests, error } = await auth.db
+        .from("worker_settlement_requests")
+        .select("id,worker_user_id,cycle,period_start,period_end,amount,created_at,reviewed_at")
+        .eq("company_id", auth.companyId)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      if (!requests.length) return json({ requests: [] });
+
+      const workers = await rows(auth.db.from("workers").select("id,user_id,name")
+        .eq("company_id", auth.companyId)
+        .in("user_id", [...new Set(requests.map(item => item.worker_user_id))])
+        .order("id"));
+      const names = new Map(workers.map(worker => [worker.user_id, worker.name]));
+      return json({ requests: requests.map(({ worker_user_id, ...item }) => ({
+        ...item,
+        workerName: names.get(worker_user_id) || "시공자",
+      })) });
+    }
+
+    const month = params.get("month");
 
     if (!monthOK(month)) {
       return json(
@@ -403,7 +424,20 @@ export async function PATCH(request) {
       return json({ error: auth.error }, auth.status);
     }
 
-    const { id } = await request.json();
+    const { id, action } = await request.json();
+
+    if (action === "review_settlement") {
+      if (!uuid(id)) return json({ error: "정산 요청을 확인해주세요." }, 400);
+      const { data, error } = await auth.db.from("worker_settlement_requests")
+        .update({ reviewed_at: new Date().toISOString() })
+        .eq("company_id", auth.companyId)
+        .eq("id", id)
+        .is("reviewed_at", null)
+        .select("id");
+      if (error) throw error;
+      if (!data.length) return json({ error: "이미 확인했거나 없는 요청입니다." }, 409);
+      return json({ success: true });
+    }
 
     if (!uuid(id)) {
       return json(

@@ -8,6 +8,84 @@ import {
 } from "../utils/workerCalendar";
 import styles from "./WorkerMonthlyPay.module.css";
 
+function SettlementRequest({ today }) {
+  const [cycle, setCycle] = useState("monthly");
+  const [day, setDay] = useState(today);
+  const [result, setResult] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function run(company) {
+    setBusy(true);
+    setNotice("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw Error("다시 로그인해주세요.");
+      const query = new URLSearchParams({ cycle, day });
+      const response = await fetch(`/api/worker/monthly-pay?${query}`, {
+        method: company ? "POST" : "GET",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        ...(company ? { body: JSON.stringify({ cycle, day, companyId: company.companyId, amount: company.remaining }) } : {}),
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || "정산을 확인하지 못했습니다.");
+      if (company) {
+        setResult(current => ({
+          ...current,
+          companies: current.companies.map(item =>
+            item.companyId === company.companyId ? { ...item, requested: true } : item
+          ),
+        }));
+        setNotice("관리자 지급 관리에 요청을 보냈습니다.");
+      } else {
+        setResult(data);
+      }
+    } catch (error) {
+      setResult(null);
+      setNotice(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className={styles.calculation}>
+      <summary>정산 요청 · 당일 / 주간 / 월간</summary>
+      <p>
+        <label>정산 주기{" "}
+          <select disabled={busy} value={cycle} onChange={event => { setCycle(event.target.value); setResult(null); }}>
+            <option value="daily">당일</option>
+            <option value="weekly">주간</option>
+            <option value="monthly">월간</option>
+          </select>
+        </label>{" "}
+        <label>기준일{" "}
+          <input type="date" min="2000-01-01" max={today} disabled={busy} value={day} onChange={event => { setDay(event.target.value); setResult(null); }} />
+        </label>{" "}
+        <button type="button" className={styles.refresh} disabled={busy || !day} onClick={() => run()}>조회</button>
+      </p>
+      <p className={styles.note}>주간은 월~일이며 오늘까지 집계합니다. 월 지급액은 해당 월의 오래된 내역부터 차감합니다.</p>
+      {result && <>
+        <p>{result.period.start} ~ {result.period.end}</p>
+        {result.companies.map(company => (
+          <div className={styles.company} key={company.companyId}>
+            <strong>{company.companyName} · 받을 금액 {won(company.remaining)}</strong>
+            <p className={styles.note}>총 정산 {won(company.total)} · 지급 반영 {won(company.paid)}</p>
+            <button type="button" className={styles.refresh} disabled={busy || company.requested || company.remaining <= 0} onClick={() => run(company)}>
+              {company.requested ? "요청 보냄" : "금액 확인 · 정산 요청"}
+            </button>
+          </div>
+        ))}
+      </>}
+      {notice && <p role="status">{notice}</p>}
+    </details>
+  );
+}
+
 const won = (value) =>
   `${Number(value).toLocaleString("ko-KR")}원`;
 
@@ -183,6 +261,8 @@ export default function WorkerMonthlyPay({
               </div>
             </dl>
           </details>
+
+          <SettlementRequest today={data.asOf} />
 
           <details className={styles.calculation}>
             <summary>정산 계산 내역</summary>
