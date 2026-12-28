@@ -1,3 +1,4 @@
+import { settlementAmounts, settlementPeriod } from "../../../utils/workerSettlement.mjs";
 import { workerReimbursements } from "../../../../lib/workerReimbursements";
 import { loadLaborContracts } from '../../../../lib/laborContracts.mjs';
 import { createClient } from "@supabase/supabase-js";
@@ -197,7 +198,15 @@ async function loadCompany(
   return group;
 }
 
-export async function GET(request) {
+export function GET(request) {
+  return handle(request);
+}
+
+export function POST(request) {
+  return handle(request, true);
+}
+
+async function handle(request, submit = false) {
   try {
     const token = request.headers
       .get("authorization")
@@ -244,9 +253,15 @@ export async function GET(request) {
 
     const today = koreanDay();
 
-    const requestedMonth = new URL(
-      request.url
-    ).searchParams.get("month");
+    const params = new URL(request.url).searchParams;
+    const body = submit ? await request.json().catch(() => null) : null;
+    const cycle = submit ? body?.cycle : params.get("cycle");
+    const day = submit ? body?.day : params.get("day");
+    const period = cycle ? settlementPeriod(cycle, day) : null;
+    if ((submit || cycle) && (!period || day > today || day < "2000-01-01")) {
+      return json({ error: "정산 주기와 날짜를 확인해주세요." }, 400);
+    }
+    const requestedMonth = period ? day.slice(0, 7) : params.get("month");
 
     const month =
       requestedMonth === null
@@ -290,6 +305,8 @@ export async function GET(request) {
       );
     }
 
+    if (!linked.length && period) return json({ error: "연결된 업체가 없습니다." }, 403);
+
     if (!linked.length) {
       return json({ month, asOf: today, totals: { ...sumPay([]), overtimeAmount: 0 }, companies: [] });
     }
@@ -315,6 +332,44 @@ export async function GET(request) {
       (company) => company.is_active !== false
     );
 
+
+    if (period) {
+      const selected = submit ? companies.filter(company => company.id === body?.companyId) : companies;
+      if (submit && !selected.length) return json({ error: "소속 업체를 확인해주세요." }, 403);
+      const first = period.start.slice(0, 7);
+      const last = (period.end < today ? period.end : today).slice(0, 7);
+      const months = first === last ? [first] : [first, last];
+      const summaries = await Promise.all(selected.map(async company => {
+        const workerIds = linked.filter(worker => worker.company_id === company.id).map(worker => worker.id);
+        const groups = await Promise.all(months.map(m => loadCompany(db, company, workerIds, m, today)));
+        const amounts = groups.map(group => settlementAmounts(group, period.start, period.end));
+        return {
+          companyId: company.id,
+          companyName: company.company_name,
+          total: amounts.reduce((sum, item) => sum + item.total, 0),
+          paid: amounts.reduce((sum, item) => sum + item.paid, 0),
+          remaining: amounts.reduce((sum, item) => sum + item.remaining, 0),
+        };
+      }));
+
+      if (!submit) return json({ period, companies: summaries });
+
+      const [summary] = summaries;
+      if (!Number.isFinite(body.amount) || body.amount !== summary.remaining || summary.remaining <= 0) {
+        return json({ error: "받을 금액이 변경됐습니다. 다시 조회한 뒤 확인해주세요." }, 409);
+      }
+      const { error } = await db.from("worker_settlement_requests").insert({
+        company_id: summary.companyId,
+        worker_user_id: auth.user.id,
+        cycle,
+        period_start: period.start,
+        period_end: period.end,
+        amount: summary.remaining,
+      });
+      if (error?.code === "23P01") return json({ error: "겹치는 기간에 이미 정산을 요청했습니다." }, 409);
+      if (error) throw error;
+      return json({ success: true });
+    }
 
     const groups = await Promise.all(
       companies.map((company) =>
