@@ -166,9 +166,11 @@ export default function WorkerMonthlyPay({
 
       {data && (
         <>
-          <div className={styles.paySummary}>
-            <p className={styles.payLabel}>아직 받을 금액</p>
-            <p className={styles.total}>{won(data.totals.remainingAmount)}</p>
+          <details className={styles.paySummary} key={month}>
+            <summary className={styles.payToggle}>
+              <span>아직 받을 금액</span>
+              <strong>{won(data.totals.remainingAmount)}</strong>
+            </summary>
 
             <dl className={styles.payAmounts}>
               <div>
@@ -180,7 +182,7 @@ export default function WorkerMonthlyPay({
                 <dd>{won(data.totals.paidAmount)}</dd>
               </div>
             </dl>
-          </div>
+          </details>
 
           <details className={styles.calculation}>
             <summary>정산 계산 내역</summary>
