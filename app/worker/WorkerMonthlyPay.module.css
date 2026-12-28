@@ -66,13 +66,67 @@
   outline-offset: 3px;
 }
 
+.paySummary {
+  background: #204f3e;
+  color: #fff;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.payLabel {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+}
+
 .total {
-  font-size: clamp(27px, 6vw, 36px);
+  font-size: clamp(28px, 8vw, 40px);
   font-weight: 850;
   letter-spacing: -.03em;
-  margin: 16px 0 20px;
-  text-align: center;
+  margin: 4px 0 14px;
   overflow-wrap: anywhere;
+}
+
+.payAmounts,
+.companyAmounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.payAmounts > div {
+  background: #ffffff17;
+  border-radius: 10px;
+  padding: 9px;
+}
+
+.payAmounts dt,
+.companyAmounts dt,
+.companyBalance span {
+  font-size: 12px;
+}
+
+.payAmounts dd,
+.companyAmounts dd {
+  margin: 4px 0 0;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.calculation {
+  margin-top: 8px;
+}
+
+.companyBalance {
+  display: grid;
+  gap: 2px;
+  color: #204f3e;
+}
+
+.companyAmounts {
+  margin-top: 8px;
+  font-size: 13px;
 }
 
 .days {
