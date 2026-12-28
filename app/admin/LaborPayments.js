@@ -79,6 +79,40 @@ export default function LaborPayments({ excludedWorkerIds = [] }) {
   const [month, setMonth] =
     useState(() => today().slice(0, 7));
 
+  const [requests, setRequests] = useState([]);
+  const [requestError, setRequestError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    let polling = false;
+    async function refreshRequests() {
+      if (polling) return;
+      polling = true;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const response = await fetch("/api/admin/labor-payments?requests=1", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: "no-store",
+        });
+        if (!response.ok) throw Error("시공자 정산 요청을 불러오지 못했습니다.");
+        const data = await response.json();
+        if (active) {
+          setRequests(data.requests);
+          setRequestError("");
+        }
+      } catch (error) {
+        if (active) setRequestError(error.message);
+      } finally {
+        polling = false;
+      }
+    }
+
+    refreshRequests();
+    const timer = setInterval(refreshRequests, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
+
   const [mode, setMode] = useState("month");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -278,6 +312,28 @@ export default function LaborPayments({ excludedWorkerIds = [] }) {
       }}
     >
       <h3>인건비·경비 지급 관리</h3>
+      <details open>
+        <summary>시공자 정산 요청 · 미확인 {requests.filter(item => !item.reviewed_at).length}건</summary>
+        {requestError && <p role="status">{requestError}</p>}
+        {requests.map(item => (
+          <p key={item.id}>
+            <strong>{item.workerName} · {won(item.amount)}</strong><br />
+            {{ daily: "당일", weekly: "주간", monthly: "월간" }[item.cycle]} 정산 · {item.period_start} ~ {item.period_end}
+            {" "}<button type="button" style={button} onClick={() => {
+              setMode("today");
+              setMonth(item.period_start.slice(0, 7));
+            }}>지급 내역 확인</button>
+            {" "}{item.reviewed_at ? "확인됨" : <button type="button" style={button} onClick={async () => {
+              try {
+                await request("PATCH", { action: "review_settlement", id: item.id });
+                setRequests(current => current.map(row => row.id === item.id ? { ...row, reviewed_at: new Date().toISOString() } : row));
+              } catch (error) {
+                setRequestError(error.message);
+              }
+            }}>요청 확인</button>}
+          </p>
+        ))}
+      </details>
       {excluded.size > 0 && <p style={{fontSize:13,color:"#1d4ed8"}}>수익 계산에서 제외한 시공자 {excluded.size}명은 이 화면의 인건비 합계·지급 대상 목록에서도 제외됩니다. 기존 지급 기록은 삭제되지 않습니다.</p>}
       <p style={{fontSize:13}}>시공자 경비는 현장 시작월과 관계없이 실제 사용월의 지급 대상액에 포함됩니다.</p>
 
