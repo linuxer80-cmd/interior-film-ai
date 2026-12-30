@@ -37,5 +37,5 @@ test('group capacity stops overflow and uncertain POST never retries',async()=>{
  assert.equal(m.calls.filter(c=>c.options.method==='POST').length,1);
 });
 test('invalid amounts, irrelevant keywords and oversize batches rejected before network',()=>{
- for(const patch of [{bidAmt:310},{bidAmt:75},{keywords:['누수탐지']},{keywords:Array(101).fill('인천필름시공')},{groupId:'bad'}])assert.throws(()=>validateExpansion({...input,...patch}));
+ for(const patch of [{bidAmt:2010},{bidAmt:75},{keywords:['누수탐지']},{keywords:Array(101).fill('인천필름시공')},{groupId:'bad'}])assert.throws(()=>validateExpansion({...input,...patch}));
 });

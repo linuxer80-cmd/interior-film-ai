@@ -4,6 +4,7 @@ import {supabase} from '../../../lib/supabase';
 import NaverRankPanel,{RecentRank} from './NaverRankPanel';
 import NaverBidEditor from './NaverBidEditor';
 import NaverExpansion from './NaverExpansion';
+import NaverRegionTarget from './NaverRegionTarget';
 import styles from './sales.module.css';
 const fmt=(v,suffix='')=>v==null?'미제공':`${Number(v).toLocaleString('ko-KR',{maximumFractionDigits:0})}${suffix}`;
 const percent=v=>v==null?'미제공':`${Number(v).toFixed(2)}%`;
@@ -84,7 +85,8 @@ export default function NaverSales(){
       </section>}
     </>}
     {state.connected&&snapshot&&<div hidden={view!=='discover'}><NaverExpansion groups={snapshot.groups} api={api}/></div>}
+    {state.connected&&snapshot&&view==='campaigns'&&<NaverRegionTarget groups={snapshot.groups} api={api}/>}
     {state.snapshot?.bidChanges?.length>0&&view==='keywords'&&<details className={styles.card}><summary>최근 입찰 변경 이력</summary>{state.snapshot.bidChanges.slice(-20).reverse().map((change,i)=><p key={`${change.verifiedAt}-${i}`}>{when(change.verifiedAt)} · {change.keyword} · {fmt(change.previousBidAmt,'원')} → {fmt(change.bidAmt,'원')} · 저장 재확인 완료</p>)}</details>}
-    {view==='settings'&&<section className={styles.card}><h2>관리 범위</h2><p>계정 연결, 성과 조회, 키워드 점검과 중복 제외 키워드 추가를 지원합니다. 등록 키워드의 개별 입찰가 수정과 저장값 재확인을 지원합니다. 예산·광고 상태는 변경하지 않습니다. 기본 입찰가에는 기기·타겟 가중치가 반영되지 않을 수 있습니다. 개별 입찰가는 부가세 별도이며, 한 번에 현재 금액의 약 10% 이내(최소 10원)로 수정할 수 있습니다.</p><p>신규 키워드는 개별 입찰가 70~300원으로 등록하며, 캠페인 예산 합계가 30,000원을 초과하면 등록을 중단합니다.</p></section>}
+    {view==='settings'&&<section className={styles.card}><h2>관리 범위</h2><p>계정 연결, 성과 조회, 키워드 점검과 중복 제외 키워드 추가, 광고그룹 지역 타겟 변경을 지원합니다. 등록 키워드의 개별 입찰가 수정과 저장값 재확인을 지원합니다. 예산·광고 상태는 변경하지 않습니다. 기본 입찰가에는 기기·타겟 가중치가 반영되지 않을 수 있습니다. 개별 입찰가는 부가세 별도이며, 한 번에 현재 금액의 약 10% 이내(최소 10원)로 수정할 수 있습니다.</p><p>신규 키워드는 개별 입찰가 70~2,000원으로 등록하며, 캠페인 예산 합계가 30,000원을 초과하면 등록을 중단합니다.</p></section>}
   </section>;
 }
