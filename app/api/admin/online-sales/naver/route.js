@@ -1,6 +1,6 @@
 import {marketingAdmin,marketingJson,marketingError,connectionRow,publicConnection,withMarketingLock} from '../../../../../lib/onlineSalesServer';
 import {naverCredentials} from '../../../../../lib/naverAds.mjs';
-import {syncNaver,naverKeywords,naverExpand,naverResearch,naverUpdateBid,naverTopKeywords,naverRankDetails} from '../../../../../lib/naverSalesServer';
+import {syncNaver,naverKeywords,naverExpand,naverResearch,naverUpdateBid,naverTopKeywords,naverRankDetails,naverRegionTarget,naverUpdateRegionTarget} from '../../../../../lib/naverSalesServer';
 import {MARKETING_COMPANY_ID} from '../../../../../lib/onlineSales.mjs';
 export const runtime='nodejs';
 export const maxDuration=120;
@@ -20,6 +20,8 @@ export async function POST(request){
     if(body.action==='relatedKeywords')return marketingJson(await naverResearch(db,body));
     if(body.action==='previewExpansion')return marketingJson(await naverExpand(db,body));
     if(body.action==='addKeywords')return marketingJson(await naverExpand(db,body,true));
+    if(body.action==='regionTarget')return marketingJson(await naverRegionTarget(db,body));
+    if(body.action==='updateRegionTarget')return marketingJson(await naverUpdateRegionTarget(db,body,userId));
     if(body.action==='sync')return marketingJson(await syncNaver(db));
     if(body.action==='keywords')return marketingJson(await naverKeywords(db,String(body.groupId||'')));
     if(body.action==='disconnect'){
