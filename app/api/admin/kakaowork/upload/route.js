@@ -17,9 +17,9 @@ export async function POST(request) {
     for (const file of uploads) {
       files.push({ name: file.name || 'photo.jpg', type: file.type || '', buffer: Buffer.from(await file.arrayBuffer()) });
     }
-    await createDraftFromUploads(db, companyId, note, files);
+    const created = await createDraftFromUploads(db, companyId, note, files);
     const connection = publicConnection(await connectionRow(db, companyId), new URL(request.url).origin);
-    return kakaoworkJson({ ...connection, drafts: await listDrafts(db, companyId) });
+    return kakaoworkJson({ ...connection, createdDraftId: created.draftId, drafts: await listDrafts(db, companyId) });
   } catch (e) {
     return kakaoworkError(e);
   }
