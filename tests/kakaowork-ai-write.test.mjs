@@ -127,3 +127,24 @@ test('server AI context reserves quota instead of AI_QUOTA_UNAVAILABLE', async (
   assert.equal(calls[0][1].p_company_id, 'company-1');
   assert.equal(calls[0][1].p_feature, 'help_chat');
 });
+
+test('server AI context is shared across duplicate module instances', async () => {
+  // Next bundles instrumentation (quota fetch install) separately from
+  // route handlers (withServerAiContext), so lib/aiQuota.js can exist as
+  // two module instances. The context storage must be global, otherwise
+  // the installed fetch sees no context and rejects with
+  // AI_QUOTA_UNAVAILABLE (observed in production 2027-01-02 17:16 KST).
+  const routeSide = await import('../lib/aiQuota.js');
+  const instrumentationSide = await import('../lib/aiQuota.js?dup=1');
+  const db = { rpc: async () => ({ data: { ok: true }, error: null }) };
+  const quotaFetch = instrumentationSide.createAiQuotaFetch({
+    nativeFetch: async () => Response.json({ model: 'gpt-test', usage: {} }),
+    getHeaders: async () => { throw new Error('headers must not be needed'); },
+    makeDatabase: () => db,
+  });
+  const res = await routeSide.withServerAiContext(
+    { companyId: 'company-1', feature: 'help_chat' },
+    () => quotaFetch('https://api.openai.com/v1/responses', { method: 'POST', body: '{}' }),
+  );
+  assert.equal(res.status, 200);
+});
