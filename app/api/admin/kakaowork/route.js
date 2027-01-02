@@ -11,10 +11,13 @@ export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 export async function GET(request) {
+  const accessCheck = new URL(request.url).searchParams.get('access') === '1';
   try {
     const { db, companyId } = await kakaoworkAdmin(request);
+    if (accessCheck) return kakaoworkJson({ allowed: true, companyId });
     return kakaoworkJson(publicConnection(await connectionRow(db, companyId), new URL(request.url).origin));
   } catch (e) {
+    if (accessCheck && e.kakaoworkNotAllowed) return kakaoworkJson({ allowed: false });
     return kakaoworkError(e);
   }
 }
