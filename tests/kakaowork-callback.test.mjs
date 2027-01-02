@@ -68,3 +68,21 @@ test('checkCallbackAuth verifies against fetched JWKS', async () => {
   assert.equal(await checkCallbackAuth(`Bearer ${token}`, 'app-key', fetchImpl), 'verified');
   assert.equal(await checkCallbackAuth('Bearer aaa.bbb.ccc', 'app-key', fetchImpl), 'invalid');
 });
+
+import { sealAppKey, openAppKey, newCallbackToken } from '../lib/kakaoworkCrypto.mjs';
+
+test('app key encryption is bound to company and bot', () => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-root-key-0123456789-0123456789';
+  const sealed = sealAppKey('secret-app-key', 'company-a', '9205');
+  assert.equal(openAppKey(sealed, 'company-a', '9205'), 'secret-app-key');
+  assert.throws(() => openAppKey(sealed, 'company-b', '9205'));
+  assert.throws(() => openAppKey(sealed, 'company-a', '9999'));
+  assert.ok(!sealed.includes('secret-app-key'));
+});
+
+test('callback tokens are random and url-safe', () => {
+  const a = newCallbackToken();
+  const b = newCallbackToken();
+  assert.notEqual(a, b);
+  assert.match(a, /^[A-Za-z0-9_-]+$/);
+});

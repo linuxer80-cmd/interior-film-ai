@@ -1,26 +1,26 @@
-# 카카오워크 봇 콜백
+# 카카오워크 업체별 봇 연결
 
-필름장이 콘텐츠봇(bot_id 9205)의 콜백 수신 엔드포인트입니다.
+앱을 쓰는 업체마다 자기 카카오워크 워크스페이스의 봇을 등록하는 구조입니다. 단일 서버 환경변수 키를 쓰지 않습니다.
 
-- 콜백 URL: `https://interior-film-ai.vercel.app/api/kakaowork/callback`
-- 구현: `app/api/kakaowork/callback/route.js`, `lib/kakaoworkCallback.mjs`
-- 저장: `kakaowork_callback_events` 테이블(마이그레이션 `20270102123000_kakaowork_callback_events.sql`). 페이로드는 토큰·연락처 필드를 가린 뒤 저장합니다.
+- 업체 관리자 설정 화면: `/admin/kakaowork` (관리자 홈 → 카카오워크 봇 연결). 업체 owner만 접근합니다. 업체는 로그인 프로필에서 정해지며 요청으로 받지 않습니다.
+- 등록 API: `app/api/admin/kakaowork/route.js`, `lib/kakaoworkServer.js`. 저장 전에 `GET https://api.kakaowork.com/v1/bots.info`로 키를 검증합니다.
+- 키 저장: `kakaowork_connections.app_key_ciphertext`에 AES-256-GCM 암호화(`lib/kakaoworkCrypto.mjs`). HKDF 루트는 온라인 영업과 같은 서버 전용 `MARKETING_TOKEN_ENCRYPTION_KEY`(없으면 `SUPABASE_SERVICE_ROLE_KEY`), AAD는 업체 ID와 봇 ID로 묶습니다. 화면에는 마스킹만 표시하고 키를 반환·기록하지 않습니다.
+- 업체별 콜백 URL: `https://interior-film-ai.vercel.app/api/kakaowork/callback/{callback_token}`. 토큰은 업체마다 무작위 발급되며 키를 바꿔도 유지됩니다. 콜백은 토큰으로 업체를 식별하고, 그 업체 키로 `Authorization: Bearer {JWT}` RS256 서명을 검증한 뒤 이벤트를 업체와 연결해 `kakaowork_callback_events`에 저장합니다. JWKS 캐시는 키 해시별로 분리합니다.
+- 마이그레이션: `supabase/migrations/20270102123000_kakaowork_callback_events.sql` (연결·이벤트 테이블, RLS, service_role 전용).
 
-## 동작
+## 업체 관리자 등록 순서
 
-- 카카오워크가 JSON을 POST하면 이벤트 종류와 라우팅 필드를 뽑아 저장하고 HTTP 200으로 응답합니다.
-- `Authorization: Bearer {JWT}`가 있으면 RS256 서명을 검증합니다. 공개키는 `GET https://api.kakaowork.com/v1/auth.jwks`로 조회하며 이 호출에는 봇 App Key가 필요합니다.
-- 서버 환경변수 `KAKAOWORK_APP_KEY`가 없으면 서명을 검증하지 않고 `auth_status=unverified_no_app_key`로 기록만 합니다. 키를 넣으면 잘못된 서명은 401로 거절합니다.
-- 테이블이 아직 없으면(마이그레이션 미적용) 저장만 건너뛰고 200으로 응답해 카카오워크 검증이 막히지 않게 합니다.
-
-## 머지·배포 후 등록 순서
-
-1. Supabase에 마이그레이션을 적용합니다.
-2. Vercel 환경변수에 `KAKAOWORK_APP_KEY`(봇 App Key)를 추가하고 재배포합니다.
-3. 카카오워크 관리자(admin.kakaowork.com) → 봇(Bot) 관리 → 봇(Bot) 개발 → 필름장이 콘텐츠봇 → 봇(Bot) 권한 및 연동에서 Callback URL에 위 주소를 입력합니다.
-4. Callback 인증서를 발급하고 검증하기를 눌러 통과하는지 확인합니다.
+1. 카카오워크 관리자(admin.kakaowork.com) → 봇(Bot) 관리 → 봇(Bot) 개발자 관리에서 본인을 개발자로 추가합니다.
+2. 봇(Bot) 개발에서 봇을 만들고, 봇 상세 → 봇(Bot) 기본 정보 → App Key '보기'로 값을 확인합니다.
+3. 앱 관리자 홈 → 카카오워크 봇 연결에서 App Key를 입력해 저장합니다. 봇 정보가 조회되고 업체 콜백 주소가 표시됩니다.
+4. 카카오워크 관리자 → 봇 상세 → 봇(Bot) 권한 및 연동에서 Callback URL에 업체 콜백 주소를 입력하고, 인증서 발급 후 검증하기를 통과시킵니다.
 5. 봇(Bot) 사용성 설정에서 대화 기능 사용을 켭니다.
-6. 채팅방에서 봇을 호출해 테스트 메시지와 사진을 보내고, `kakaowork_callback_events`에 사진 첨부 정보가 들어오는지 확인합니다.
+6. 채팅방에서 봇을 호출해 테스트 메시지와 사진을 보내고 이벤트가 업체와 연결돼 저장되는지 확인합니다.
+
+## 배포 전제
+
+- Supabase 마이그레이션 적용이 먼저 필요합니다. 테이블이 없으면 설정 화면과 콜백이 동작하지 않습니다.
+- 암호화 루트 환경변수가 바뀌면 저장된 키를 복호화할 수 없어 업체가 다시 등록해야 합니다.
 
 ## 미검증
 

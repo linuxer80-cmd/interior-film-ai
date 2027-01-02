@@ -165,6 +165,7 @@ export default function AdminTabs({
             className="film-admin-menu-grid"
             aria-label="관리자 업무 메뉴"
           >
+            {companyId && <a href="/admin/kakaowork"><ToolIllustration kind="report" size="100%" className="photo-menu-art"/><span><strong>카카오워크 봇 연결</strong><small>업체 봇 등록 · 현장 사진 받기</small></span></a>}
             {marketingCompany === companyId && companyId && <a href="/admin/online-sales"><ToolIllustration kind="report" size="100%" className="photo-menu-art"/><span><strong>온라인 영업관리</strong><small>기분좋은공간 · 네이버·당근 광고</small></span></a>}
             {orderedMenus.map(menu => {
               const content = (
