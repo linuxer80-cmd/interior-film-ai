@@ -103,3 +103,27 @@ test('prompt asks for first-hand field experience writing', () => {
     assert.ok(p.includes(phrase), phrase);
   }
 });
+
+test('server AI context reserves quota instead of AI_QUOTA_UNAVAILABLE', async () => {
+  const { createAiQuotaFetch, withServerAiContext } = await import('../lib/aiQuota.js');
+  const calls = [];
+  const db = {
+    rpc: async (name, params) => {
+      calls.push([name, params]);
+      return { data: { ok: true }, error: null };
+    },
+  };
+  const quotaFetch = createAiQuotaFetch({
+    nativeFetch: async () => Response.json({ model: 'gpt-test', usage: {} }),
+    getHeaders: async () => { throw new Error('headers must not be needed'); },
+    makeDatabase: () => db,
+  });
+  const res = await withServerAiContext(
+    { companyId: 'company-1', feature: 'help_chat' },
+    () => quotaFetch('https://api.openai.com/v1/responses', { method: 'POST', body: '{}' }),
+  );
+  assert.equal(res.status, 200);
+  assert.equal(calls[0][0], 'reserve_ai_with_badges');
+  assert.equal(calls[0][1].p_company_id, 'company-1');
+  assert.equal(calls[0][1].p_feature, 'help_chat');
+});
