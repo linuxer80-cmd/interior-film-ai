@@ -14,6 +14,7 @@ export default function KakaoworkPage() {
   const [notice, setNotice] = useState('');
   const [appKey, setAppKey] = useState('');
   const [settings, setSettings] = useState(false);
+  const [edits, setEdits] = useState({});
 
   const api = useCallback(async (body) => {
     const { data } = await supabase.auth.getSession();
@@ -46,7 +47,8 @@ export default function KakaoworkPage() {
     try {
       const result = await api(body);
       setState(result); setAppKey(''); setSettings(false);
-      setNotice(body.action === 'disconnect'
+      setNotice(body.action === 'update-draft' ? '초안을 저장했습니다.'
+        : body.action === 'disconnect'
         ? '앱의 카카오워크 연결을 해제했습니다. 봇 자체는 카카오워크에서 별도로 관리해주세요.'
         : '봇 정보를 확인하고 App Key를 암호화해 저장했습니다. 아래 콜백 주소를 카카오워크 봇 설정에 등록해주세요.');
     } catch (e) {
@@ -113,6 +115,43 @@ export default function KakaoworkPage() {
           )}
           {error && <p className={styles.error} role='alert'>{error}</p>}
           {notice && <p role='status' className={styles.notice}>{notice}</p>}
+        </section>
+      )}
+
+      {state?.drafts?.length > 0 && (
+        <section className={styles.card}>
+          <h2>받은 사진 글 초안</h2>
+          <p className={styles.hint}>카카오워크로 받은 사진과 메모로 만든 초안입니다. 수정한 뒤 복사해 블로그·인스타그램에 올리세요. 자동 게시는 하지 않습니다.</p>
+          {state.drafts.map((d) => {
+            const edit = edits[d.id] || d;
+            const set = (patch) => setEdits((prev) => ({ ...prev, [d.id]: { ...edit, ...patch } }));
+            return (
+              <article key={d.id} className={styles.card}>
+                <p>{date(d.createdAt)} · 사진 {d.photoUrls.length}장 ({d.photoStatus}) · {d.status === 'approved' ? '승인됨' : '초안'}</p>
+                {d.note && <p>메모: {d.note}</p>}
+                {d.photoError && <p className={styles.error}>사진 일부를 받지 못했습니다: {d.photoError}</p>}
+                <div>{d.photoUrls.map((url) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={url} src={url} alt='받은 현장 사진' style={{ maxWidth: 220, marginRight: 8, borderRadius: 8 }} />
+                ))}</div>
+                <label>블로그 제목
+                  <input value={edit.blogTitle} onChange={(e) => set({ blogTitle: e.target.value })} />
+                </label>
+                <label>블로그 본문
+                  <textarea rows={10} value={edit.blogBody} onChange={(e) => set({ blogBody: e.target.value })} />
+                </label>
+                <label>인스타그램 캡션
+                  <textarea rows={7} value={edit.instagramCaption} onChange={(e) => set({ instagramCaption: e.target.value })} />
+                </label>
+                <div className={styles.actions}>
+                  <button className={styles.secondary} disabled={busy} onClick={() => act({ action: 'update-draft', id: d.id, blogTitle: edit.blogTitle, blogBody: edit.blogBody, instagramCaption: edit.instagramCaption })}>수정 저장</button>
+                  <button className={styles.secondary} onClick={() => navigator.clipboard?.writeText(`${edit.blogTitle}\n\n${edit.blogBody}`)}>블로그 글 복사</button>
+                  <button className={styles.secondary} onClick={() => navigator.clipboard?.writeText(edit.instagramCaption)}>캡션 복사</button>
+                  <button disabled={busy} onClick={() => act({ action: 'update-draft', id: d.id, blogTitle: edit.blogTitle, blogBody: edit.blogBody, instagramCaption: edit.instagramCaption, status: d.status === 'approved' ? 'draft' : 'approved' })}>{d.status === 'approved' ? '승인 취소' : '승인'}</button>
+                </div>
+              </article>
+            );
+          })}
         </section>
       )}
     </main>
