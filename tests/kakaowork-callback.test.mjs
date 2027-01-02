@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, createSign } from 'node:crypto';
+import test from 'node:test';
+import {
+  checkCallbackAuth,
+  redactPayload,
+  summarizeCallback,
+  verifyRs256Jwt,
+} from '../lib/kakaoworkCallback.mjs';
+
+test('redactPayload hides tokens and contact fields', () => {
+  const out = redactPayload({
+    type: 'submit_action',
+    access_token: 'abc',
+    user: { email: 'a@example.com', name: '정근호' },
+    message: { text: 'hello' },
+  });
+  assert.equal(out.access_token, '[redacted]');
+  assert.equal(out.user.email, '[redacted]');
+  assert.equal(out.user.name, '정근호');
+  assert.equal(out.message.text, 'hello');
+});
+
+test('summarizeCallback extracts routing fields', () => {
+  const summary = summarizeCallback({
+    type: 'submit_action',
+    react_user_id: 123,
+    action_name: 'content',
+    message: { id: 9, conversation_id: 55 },
+  });
+  assert.deepEqual(summary, {
+    eventType: 'submit_action',
+    reactUserId: '123',
+    conversationId: '55',
+    messageId: '9',
+    actionName: 'content',
+  });
+  assert.equal(summarizeCallback(null).eventType, 'unknown');
+});
+
+function makeToken() {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = publicKey.export({ format: 'jwk' });
+  jwk.kid = 'test-kid';
+  jwk.kty = 'RSA';
+  const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const signingInput = `${encode({ alg: 'RS256', kid: 'test-kid' })}.${encode({ exp: 4102444800 })}`;
+  const signature = createSign('RSA-SHA256').update(signingInput).sign(privateKey).toString('base64url');
+  return { token: `${signingInput}.${signature}`, keys: [jwk] };
+}
+
+test('verifyRs256Jwt accepts a valid signature and rejects tampering', () => {
+  const { token, keys } = makeToken();
+  assert.equal(verifyRs256Jwt(token, keys), true);
+  assert.equal(verifyRs256Jwt(`${token}x`, keys), false);
+  assert.equal(verifyRs256Jwt(token, []), false);
+  assert.equal(verifyRs256Jwt('not-a-jwt', keys), false);
+});
+
+test('checkCallbackAuth without app key records but does not reject', async () => {
+  assert.equal(await checkCallbackAuth(null, null), 'no_token');
+  assert.equal(await checkCallbackAuth('Bearer abc.def.ghi', null), 'unverified_no_app_key');
+});
+
+test('checkCallbackAuth verifies against fetched JWKS', async () => {
+  const { token, keys } = makeToken();
+  const fetchImpl = async () => ({ json: async () => ({ success: true, keys }) });
+  assert.equal(await checkCallbackAuth(`Bearer ${token}`, 'app-key', fetchImpl), 'verified');
+  assert.equal(await checkCallbackAuth('Bearer aaa.bbb.ccc', 'app-key', fetchImpl), 'invalid');
+});
