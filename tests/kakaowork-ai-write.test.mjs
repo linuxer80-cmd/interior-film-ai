@@ -15,6 +15,26 @@ test('prompt strips complex/defect and carries structure rules', () => {
   assert.ok(p.includes('카카오톡 intefilm'));
 });
 
+test('prompt carries originality, keyword and Naver rules', () => {
+  const p = buildWritingPrompt(NOTE, 10);
+  assert.ok(p.includes('원본성'));
+  assert.ok(p.includes('베끼지 마라'));
+  assert.ok(p.includes('핵심 키워드'));
+  assert.ok(p.includes('키워드 스터핑 금지'));
+  assert.ok(p.includes('네이버 블로그 규정'));
+  assert.ok(p.includes('허위 후기 금지'));
+  assert.ok(p.includes('마지막 사진 견적 안내에만'));
+});
+
+test('validate rejects stuffing, repeated contact, hashtags in body', () => {
+  const good = { blogTitle: '청라 싱크대 인테리어필름 시공 후기', blogBody: '본문 '.repeat(120), instagramCaption: '캡션 '.repeat(20) };
+  assert.equal(validateAiDraft({ ...good, blogBody: '인테리어필름 '.repeat(20) + good.blogBody }), null);
+  assert.equal(validateAiDraft({ ...good, blogBody: good.blogBody + ' 카카오톡 intefilm intefilm' }), null);
+  assert.equal(validateAiDraft({ ...good, blogBody: good.blogBody + ' #청라인테리어필름' }), null);
+  assert.equal(validateAiDraft({ ...good, instagramCaption: good.instagramCaption + ' #a'.repeat(11) }), null);
+  assert.equal(validateAiDraft({ ...good, blogTitle: '청라 싱크대 인테리어필름 최저가 시공' }), null);
+});
+
 test('validate rejects price/complex claims and short output', () => {
   const good = { blogTitle: '청라 싱크대 인테리어필름 시공 후기', blogBody: '본문 '.repeat(120), instagramCaption: '캡션 '.repeat(20) };
   assert.ok(validateAiDraft(good));
