@@ -70,3 +70,13 @@ test('draft parses region, part, film and builds structured body', () => {
   assert.match(d.instagramCaption, /#송도인테리어필름/);
   assert.match(d.instagramCaption, /사진 보내주세요/);
 });
+
+test('cover photo defaults to last photo and orders cover first', async () => {
+  const { coverIndexFor, orderedPhotoIndexes } = await import('../lib/kakaoworkDraft.mjs');
+  assert.equal(coverIndexFor(0, null), null);
+  assert.equal(coverIndexFor(5, null), 4);
+  assert.equal(coverIndexFor(5, 2), 2);
+  assert.equal(coverIndexFor(5, 9), 4);
+  assert.deepEqual(orderedPhotoIndexes(4, 2), [2, 0, 1, 3]);
+  assert.deepEqual(orderedPhotoIndexes(0, null), []);
+});

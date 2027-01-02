@@ -128,7 +128,8 @@ export default function KakaoworkPage() {
       const result = await api(body);
       setState((prev) => ({ ...prev, ...result, drafts: result.drafts ?? prev?.drafts }));
       setAppKey(''); setSettings(false);
-      setNotice(body.action === 'update-draft' ? '초안을 저장했습니다.'
+      setNotice(body.action === 'update-draft' && body.coverPhotoIndex !== undefined ? '대표사진을 바꿨습니다. 블로그에 올릴 때 첫 사진으로 들어갑니다.'
+        : body.action === 'update-draft' ? '초안을 저장했습니다.'
         : body.action === 'disconnect'
         ? '앱의 카카오워크 연결을 해제했습니다. 봇 자체는 카카오워크에서 별도로 관리해주세요.'
         : '봇 정보를 확인하고 App Key를 암호화해 저장했습니다. 아래 콜백 주소를 카카오워크 봇 설정에 등록해주세요.');
@@ -203,12 +204,14 @@ export default function KakaoworkPage() {
               const [statusLabel, statusClass] = STATUS[d.status] || STATUS.draft;
               return (
                 <article key={d.id} className={`${styles.draft} ${d.id === newDraftId ? styles.draftNew : ''}`}>
-                  <DraftPhotos urls={d.photoUrls} />
+                  <DraftPhotos urls={d.photoUrls} coverIndex={d.coverIndex} busy={busy}
+                    onPick={(i) => act({ action: 'update-draft', id: d.id, coverPhotoIndex: i })} />
                   <div className={styles.draftBody}>
                     <div className={styles.meta}>
                       <span className={`${styles.status} ${statusClass}`}>{statusLabel}</span>
                       <span>{date(d.createdAt)}</span>
                       <span>사진 {d.photoUrls.length}장</span>
+                      {d.coverIndex != null && <span>대표사진 {d.coverIndex + 1}번</span>}
                       {d.id === newDraftId && <span className={`${styles.status} ${styles.statusWarn}`}>방금 만든 초안</span>}
                     </div>
                     <h3 className={styles.title}>{edit.blogTitle || '제목 없음 (메모를 넣어주세요)'}</h3>
@@ -287,7 +290,7 @@ export default function KakaoworkPage() {
 
 // Photos come from the authenticated admin route, fetched with the session
 // token and shown as blob URLs (also enables download).
-function DraftPhotos({ urls }) {
+function DraftPhotos({ urls, coverIndex, onPick, busy }) {
   const [items, setItems] = useState([]);
   const key = (urls || []).join('|');
   useEffect(() => {
@@ -297,13 +300,13 @@ function DraftPhotos({ urls }) {
       const { data } = await supabase.auth.getSession();
       const token = data?.session?.access_token;
       if (!token || !key) return;
-      const loaded = await Promise.all(key.split('|').map(async (url) => {
+      const loaded = await Promise.all(key.split('|').map(async (url, index) => {
         try {
           const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
           if (!response.ok) return null;
           const objectUrl = URL.createObjectURL(await response.blob());
           objectUrls.push(objectUrl);
-          return { url, objectUrl };
+          return { url, objectUrl, index };
         } catch { return null; }
       }));
       if (live) setItems(loaded.filter(Boolean));
@@ -312,20 +315,35 @@ function DraftPhotos({ urls }) {
   }, [key]);
   if (!urls?.length) return <div className={styles.heroEmpty}>사진 없음</div>;
   if (!items.length) return <div className={styles.heroEmpty}>사진 불러오는 중…</div>;
+  const cover = items.find((item) => item.index === coverIndex) || items[items.length - 1];
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={styles.hero} src={items[0].objectUrl} alt='대표 현장 사진' />
+      <div className={styles.heroWrap}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={styles.hero} src={cover.objectUrl} alt='대표 현장 사진' />
+        <span className={styles.coverBadge}>대표사진</span>
+      </div>
       {items.length > 1 && (
-        <div className={styles.gallery}>
-          {items.map((item, i) => (
-            <figure key={item.url}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.objectUrl} alt={`현장 사진 ${i + 1}`} />
-              <a href={item.objectUrl} download={`photo-${i + 1}.jpg`}>다운로드</a>
-            </figure>
-          ))}
-        </div>
+        <>
+          <p className={styles.galleryHint}>사진을 눌러 대표사진으로 지정하세요. 블로그 제목 사진으로 쓰입니다.</p>
+          <div className={styles.gallery}>
+            {items.map((item) => {
+              const isCover = item.index === cover.index;
+              return (
+                <figure key={item.url} className={isCover ? styles.coverSelected : ''}>
+                  <button type='button' className={styles.thumb} disabled={busy || isCover}
+                    aria-label={isCover ? `사진 ${item.index + 1} (대표사진)` : `사진 ${item.index + 1} 대표사진으로 지정`}
+                    onClick={() => onPick(item.index)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={item.objectUrl} alt={`현장 사진 ${item.index + 1}`} />
+                    {isCover && <span className={styles.coverBadge}>대표</span>}
+                  </button>
+                  <a href={item.objectUrl} download={`photo-${item.index + 1}.jpg`}>다운로드</a>
+                </figure>
+              );
+            })}
+          </div>
+        </>
       )}
     </>
   );

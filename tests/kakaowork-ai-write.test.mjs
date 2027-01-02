@@ -82,3 +82,19 @@ test('AI failure falls back to template', async () => {
   assert.ok(!draft.aiWritten);
   delete process.env.OPENAI_API_KEY;
 });
+
+test('AI cover photo number is validated, fallback is last photo', () => {
+  const good = { blogTitle: '청라 싱크대 인테리어필름 시공 후기', blogBody: '본문 '.repeat(120), instagramCaption: '캡션 '.repeat(20) };
+  assert.equal(validateAiDraft({ ...good, coverPhotoNumber: 3 }, 5).coverPhotoIndex, 2);
+  assert.equal(validateAiDraft({ ...good, coverPhotoNumber: 9 }, 5).coverPhotoIndex, 4);
+  assert.equal(validateAiDraft(good, 5).coverPhotoIndex, 4);
+  assert.equal(validateAiDraft(good, 0).coverPhotoIndex, null);
+  assert.ok(buildWritingPrompt(NOTE, 5).includes('대표사진'));
+});
+
+test('prompt asks for first-hand field experience writing', () => {
+  const p = buildWritingPrompt(NOTE, 5);
+  for (const phrase of ['현장 경험', '도착', '탈거', '퍼티', '재단', '검수', '사진별 설명', '주의점', '고객 반응', '메모에 있을 때만', '말하듯', '반복하지 마라']) {
+    assert.ok(p.includes(phrase), phrase);
+  }
+});

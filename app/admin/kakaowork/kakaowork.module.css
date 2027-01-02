@@ -45,3 +45,10 @@
 .spinner{width:34px;height:34px;margin:0 auto 10px;border-radius:50%;border:4px solid #e9ddc9;border-top-color:#c18c3e;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:600px){.card{padding:16px}.draftBody{padding:4px 14px 16px}.actions button{flex:1 1 42%}}
+.heroWrap{position:relative}
+.coverBadge{position:absolute;top:10px;left:10px;background:#285340;color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px}
+.galleryHint{font-size:13px;color:#657068;margin:10px 14px 0}
+.gallery .thumb{position:relative;padding:0;background:none;border-radius:12px;min-height:0;display:block}
+.gallery .thumb:disabled{opacity:1;cursor:default}
+.gallery .thumb .coverBadge{top:6px;left:6px;padding:2px 8px}
+.coverSelected img{outline:3px solid #285340;outline-offset:-3px}
