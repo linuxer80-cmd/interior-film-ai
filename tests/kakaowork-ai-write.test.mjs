@@ -26,12 +26,17 @@ test('prompt carries originality, keyword and Naver rules', () => {
   assert.ok(p.includes('마지막 사진 견적 안내에만'));
 });
 
-test('validate rejects stuffing, repeated contact, hashtags in body', () => {
+test('validate repairs soft issues instead of discarding the draft', () => {
   const good = { blogTitle: '청라 싱크대 인테리어필름 시공 후기', blogBody: '본문 '.repeat(120), instagramCaption: '캡션 '.repeat(20) };
   assert.equal(validateAiDraft({ ...good, blogBody: '인테리어필름 '.repeat(20) + good.blogBody }), null);
-  assert.equal(validateAiDraft({ ...good, blogBody: good.blogBody + ' 카카오톡 intefilm intefilm' }), null);
-  assert.equal(validateAiDraft({ ...good, blogBody: good.blogBody + ' #청라인테리어필름' }), null);
-  assert.equal(validateAiDraft({ ...good, instagramCaption: good.instagramCaption + ' #a'.repeat(11) }), null);
+  const contact = validateAiDraft({ ...good, blogBody: good.blogBody + ' 카카오톡 intefilm intefilm' });
+  assert.equal(contact.blogBody.split('intefilm').length - 1, 1);
+  const tagged = validateAiDraft({ ...good, blogBody: good.blogBody + ' #청라인테리어필름' });
+  assert.ok(!tagged.blogBody.includes('#'));
+  const caption = validateAiDraft({ ...good, instagramCaption: good.instagramCaption + ' #a'.repeat(11) });
+  assert.equal(caption.instagramCaption.split('#').length - 1, 10);
+  const soft = validateAiDraft({ ...good, blogBody: good.blogBody + ' 들뜸 없이 마감했고 벗겨진 부분도 정리했습니다' });
+  assert.ok(soft && !soft.blogBody.includes('들뜸') && !soft.blogBody.includes('벗겨진'));
   assert.equal(validateAiDraft({ ...good, blogTitle: '청라 싱크대 인테리어필름 최저가 시공' }), null);
 });
 
