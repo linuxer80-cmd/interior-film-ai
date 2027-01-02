@@ -86,3 +86,19 @@ test('callback tokens are random and url-safe', () => {
   assert.notEqual(a, b);
   assert.match(a, /^[A-Za-z0-9_-]+$/);
 });
+
+import { canUseKakaowork, allowedKakaoworkSlugs } from '../lib/kakaoworkAccess.mjs';
+
+test('kakaowork is limited to gibun by default', () => {
+  assert.equal(canUseKakaowork('gibun', {}), true);
+  assert.equal(canUseKakaowork('other-company', {}), false);
+  assert.equal(canUseKakaowork(null, {}), false);
+  assert.equal(canUseKakaowork('', {}), false);
+});
+
+test('kakaowork allow-list can be widened by env', () => {
+  const env = { KAKAOWORK_ALLOWED_COMPANY_SLUGS: 'gibun, second' };
+  assert.equal(canUseKakaowork('second', env), true);
+  assert.equal(canUseKakaowork('third', env), false);
+  assert.deepEqual([...allowedKakaoworkSlugs({})], ['gibun']);
+});

@@ -105,6 +105,7 @@ export default function AdminTabs({
   const { orderedMenus, record } = usePersonalMenus(menus, `admin:${companyId || "none"}`, activeTab === "today" && !secondaryOnly);
   const calendarConnectionId = useId();
   const [marketingCompany, setMarketingCompany] = useState(null);
+  const [kakaoworkCompany, setKakaoworkCompany] = useState(null);
   useEffect(() => {
     let live = true;
     setMarketingCompany(null);
@@ -115,6 +116,19 @@ export default function AdminTabs({
       const response = await fetch('/api/admin/online-sales?access=1', {headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
       const result = await response.json();
       if (live && response.ok && result.allowed && result.companyId === companyId) setMarketingCompany(companyId);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [companyId, secondaryOnly]);
+  useEffect(() => {
+    let live = true;
+    setKakaoworkCompany(null);
+    if (!companyId || secondaryOnly) return;
+    supabase.auth.getSession().then(async ({data}) => {
+      const token = data?.session?.access_token;
+      if (!token) return;
+      const response = await fetch('/api/admin/kakaowork?access=1', {headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+      const result = await response.json();
+      if (live && response.ok && result.allowed && result.companyId === companyId) setKakaoworkCompany(companyId);
     }).catch(() => {});
     return () => { live = false; };
   }, [companyId, secondaryOnly]);
@@ -165,7 +179,7 @@ export default function AdminTabs({
             className="film-admin-menu-grid"
             aria-label="관리자 업무 메뉴"
           >
-            {companyId && <a href="/admin/kakaowork"><ToolIllustration kind="report" size="100%" className="photo-menu-art"/><span><strong>카카오워크 봇 연결</strong><small>업체 봇 등록 · 현장 사진 받기</small></span></a>}
+            {kakaoworkCompany === companyId && companyId && <a href="/admin/kakaowork"><ToolIllustration kind="report" size="100%" className="photo-menu-art"/><span><strong>카카오워크 봇 연결</strong><small>업체 봇 등록 · 현장 사진 받기</small></span></a>}
             {marketingCompany === companyId && companyId && <a href="/admin/online-sales"><ToolIllustration kind="report" size="100%" className="photo-menu-art"/><span><strong>온라인 영업관리</strong><small>기분좋은공간 · 네이버·당근 광고</small></span></a>}
             {orderedMenus.map(menu => {
               const content = (

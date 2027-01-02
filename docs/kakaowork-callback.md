@@ -2,6 +2,8 @@
 
 앱을 쓰는 업체마다 자기 카카오워크 워크스페이스의 봇을 등록하는 구조입니다. 단일 서버 환경변수 키를 쓰지 않습니다.
 
+온라인 글쓰기 기능이 아직 완성되지 않아, 지금은 허용 목록 업체만 메뉴·화면·콜백을 쓸 수 있습니다. 기본값은 기분좋은공간(slug `gibun`)만 허용하고, 다른 업체 관리자에게는 메뉴가 보이지 않으며 직접 주소로 접근해도 API가 403으로 차단합니다. 허용 업체를 늘리려면 환경변수 `KAKAOWORK_ALLOWED_COMPANY_SLUGS`에 slug를 쉼표로 구분해 넣습니다(`lib/kakaoworkAccess.mjs`).
+
 - 업체 관리자 설정 화면: `/admin/kakaowork` (관리자 홈 → 카카오워크 봇 연결). 업체 owner만 접근합니다. 업체는 로그인 프로필에서 정해지며 요청으로 받지 않습니다.
 - 등록 API: `app/api/admin/kakaowork/route.js`, `lib/kakaoworkServer.js`. 저장 전에 `GET https://api.kakaowork.com/v1/bots.info`로 키를 검증합니다.
 - 키 저장: `kakaowork_connections.app_key_ciphertext`에 AES-256-GCM 암호화(`lib/kakaoworkCrypto.mjs`). HKDF 루트는 온라인 영업과 같은 서버 전용 `MARKETING_TOKEN_ENCRYPTION_KEY`(없으면 `SUPABASE_SERVICE_ROLE_KEY`), AAD는 업체 ID와 봇 ID로 묶습니다. 화면에는 마스킹만 표시하고 키를 반환·기록하지 않습니다.

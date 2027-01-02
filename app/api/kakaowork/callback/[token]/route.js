@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { checkCallbackAuth, redactPayload, summarizeCallback } from '../../../../../lib/kakaoworkCallback.mjs';
-import { decryptAppKey } from '../../../../../lib/kakaoworkServer';
+import { decryptAppKey, companySlug } from '../../../../../lib/kakaoworkServer';
+import { canUseKakaowork } from '../../../../../lib/kakaoworkAccess.mjs';
 
 export const runtime = 'nodejs';
 
@@ -32,6 +33,11 @@ export async function POST(request, { params }) {
     .eq('callback_token', token)
     .maybeSingle();
   if (lookupError || !connection) {
+    return Response.json({ success: false, error: 'unknown callback' }, { status: 404 });
+  }
+  // Content-writing is limited to allow-listed companies for now.
+  const slug = await companySlug(db, connection.company_id).catch(() => null);
+  if (!canUseKakaowork(slug)) {
     return Response.json({ success: false, error: 'unknown callback' }, { status: 404 });
   }
 
