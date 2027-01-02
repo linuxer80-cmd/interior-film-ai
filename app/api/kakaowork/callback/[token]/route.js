@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { checkCallbackAuth, redactPayload, summarizeCallback } from '../../../../../lib/kakaoworkCallback.mjs';
 import { decryptAppKey, companySlug } from '../../../../../lib/kakaoworkServer';
 import { canUseKakaowork } from '../../../../../lib/kakaoworkAccess.mjs';
-import { ingestKakaoworkPhotos } from '../../../../../lib/kakaoworkContent';
+import { ingestKakaoworkPhotos, ingestKakaoworkText } from '../../../../../lib/kakaoworkContent';
 
 export const runtime = 'nodejs';
 
@@ -94,6 +94,7 @@ export async function POST(request, { params }) {
   if (authStatus === 'verified') {
     try {
       draft = await ingestKakaoworkPhotos(db, connection.company_id, payload);
+      if (!draft) draft = await ingestKakaoworkText(db, connection.company_id, payload);
     } catch (error) {
       console.error('kakaowork photo ingest failed', error?.code || error?.message || 'unknown');
     }
@@ -121,7 +122,15 @@ export async function POST(request, { params }) {
     {
       success: true,
       stored,
-      text: draft ? `사진 ${draft.stored}장을 받아 블로그·인스타그램 글 초안을 만들었습니다. 앱 관리자 화면에서 확인해주세요.` : '받았습니다. 현장 사진과 정보를 확인해 블로그·인스타그램 글 준비를 시작하겠습니다.',
+      text: draft?.needsNote
+        ? '사진을 받았습니다. 지역·부위·필름 메모를 이 방에 보내주시면 글 초안을 완성하겠습니다. 예: 청라 싱크대 상하부장, 영림 PS170'
+        : draft?.awaitingPhotos
+          ? '메모를 받았습니다. 현장 사진을 이 방에 올려주시면 글 초안을 만들겠습니다.'
+          : draft?.attached
+            ? '메모를 사진 초안에 반영했습니다. 앱 관리자 화면에서 확인해주세요.'
+            : draft
+              ? `사진 ${draft.stored}장을 받아 블로그·인스타그램 글 초안을 만들었습니다. 앱 관리자 화면에서 확인해주세요.`
+              : '받았습니다. 현장 사진과 정보를 확인해 블로그·인스타그램 글 준비를 시작하겠습니다.',
     },
     { headers: { 'Cache-Control': 'no-store' } },
   );

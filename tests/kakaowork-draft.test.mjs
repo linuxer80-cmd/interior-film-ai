@@ -29,3 +29,31 @@ test('other companies remain blocked', () => {
   assert.equal(canUseKakaowork('other-company', {}), false);
   assert.equal(canUseKakaowork(null, {}), false);
 });
+
+import { dedupeKeyFor, payloadMeta, sanitizeMemo } from '../lib/kakaoworkDraft.mjs';
+
+test('dedupe key is stable regardless of attachment order', () => {
+  const a = [{ attachmentId: '2', fileName: 'b.jpg' }, { attachmentId: '1', fileName: 'a.jpg' }];
+  const b = [...a].reverse();
+  assert.equal(dedupeKeyFor(a), dedupeKeyFor(b));
+  assert.notEqual(dedupeKeyFor(a), dedupeKeyFor([{ attachmentId: '3', fileName: 'c.jpg' }]));
+});
+
+test('empty memo makes no invented title', () => {
+  const d = draftFromNote('', 3);
+  assert.equal(d.needsNote, true);
+  assert.equal(d.blogTitle, '');
+});
+
+test('complex name and defect wording are stripped from copy', () => {
+  const memo = '청라롯데캐슬 아파트 떨어지는 기성시트 인테리어필름으로 보수 영림px449 발렌블랑';
+  assert.doesNotMatch(sanitizeMemo(memo), /롯데캐슬|떨어지는|아파트/);
+  const d = draftFromNote(memo, 2);
+  assert.doesNotMatch(d.blogTitle + d.blogBody + d.instagramCaption, /롯데캐슬|떨어지는/);
+  assert.match(d.blogBody, /영림px449|영림PX449/i);
+});
+
+test('payload meta reads top-level conversation, user, text', () => {
+  const m = payloadMeta({ conversation_id: 11, user_id: 22, text: ' 청라 싱크대 ' });
+  assert.deepEqual(m, { conversationId: '11', userId: '22', text: '청라 싱크대' });
+});
