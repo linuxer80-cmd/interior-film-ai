@@ -127,7 +127,7 @@ export default function KakaoworkPage() {
             const set = (patch) => setEdits((prev) => ({ ...prev, [d.id]: { ...edit, ...patch } }));
             return (
               <article key={d.id} className={styles.card}>
-                <p>{date(d.createdAt)} · 사진 {d.photoUrls.length}장 ({d.photoStatus}) · {d.status === 'approved' ? '승인됨' : '초안'}</p>
+                <p>{date(d.createdAt)} · 사진 {d.photoUrls.length}장 ({d.photoStatus}) · {d.status === 'approved' ? '승인됨' : d.status === 'needs_note' ? '메모 필요' : d.status === 'awaiting_photos' ? '사진 대기' : '초안'}</p>
                 {d.note && <p>메모: {d.note}</p>}
                 {d.photoError && <p className={styles.error}>사진 일부를 받지 못했습니다: {d.photoError}</p>}
                 <div>{d.photoUrls.map((url) => (
