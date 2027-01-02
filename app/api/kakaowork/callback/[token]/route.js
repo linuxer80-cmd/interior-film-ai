@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { checkCallbackAuth, redactPayload, summarizeCallback } from '../../../../../lib/kakaoworkCallback.mjs';
 import { decryptAppKey, companySlug } from '../../../../../lib/kakaoworkServer';
 import { canUseKakaowork } from '../../../../../lib/kakaoworkAccess.mjs';
+import { ingestKakaoworkPhotos } from '../../../../../lib/kakaoworkContent';
 
 export const runtime = 'nodejs';
 
@@ -88,6 +89,16 @@ export async function POST(request, { params }) {
     console.error('kakaowork callback store failed', error?.code || error?.message || 'unknown');
   }
 
+  // Verified photo callbacks become editable blog/Instagram drafts.
+  let draft = null;
+  if (authStatus === 'verified') {
+    try {
+      draft = await ingestKakaoworkPhotos(db, connection.company_id, payload);
+    } catch (error) {
+      console.error('kakaowork photo ingest failed', error?.code || error?.message || 'unknown');
+    }
+  }
+
   if (summary.eventType === 'request_modal') {
     return Response.json(
       {
@@ -110,7 +121,7 @@ export async function POST(request, { params }) {
     {
       success: true,
       stored,
-      text: '받았습니다. 현장 사진과 정보를 확인해 블로그·인스타그램 글 준비를 시작하겠습니다.',
+      text: draft ? `사진 ${draft.stored}장을 받아 블로그·인스타그램 글 초안을 만들었습니다. 앱 관리자 화면에서 확인해주세요.` : '받았습니다. 현장 사진과 정보를 확인해 블로그·인스타그램 글 준비를 시작하겠습니다.',
     },
     { headers: { 'Cache-Control': 'no-store' } },
   );
