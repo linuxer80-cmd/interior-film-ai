@@ -15,6 +15,8 @@ export default function KakaoworkPage() {
   const [appKey, setAppKey] = useState('');
   const [settings, setSettings] = useState(false);
   const [edits, setEdits] = useState({});
+  const [uploadNote, setUploadNote] = useState('');
+  const [uploadFiles, setUploadFiles] = useState([]);
 
   const api = useCallback(async (body) => {
     const { data } = await supabase.auth.getSession();
@@ -41,6 +43,31 @@ export default function KakaoworkPage() {
       .finally(() => { if (live) setReady(true); });
     return () => { live = false; };
   }, [api]);
+
+  async function uploadDraft(e) {
+    e.preventDefault();
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data?.session?.access_token) throw Error('업체 관리자 계정으로 로그인해주세요.');
+      const form = new FormData();
+      form.append('note', uploadNote);
+      uploadFiles.slice(0, 10).forEach((file) => form.append('photos', file));
+      const response = await fetch('/api/admin/kakaowork/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+        body: form,
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || '업로드하지 못했습니다.');
+      setState(result); setUploadNote(''); setUploadFiles([]);
+      setNotice('사진과 메모로 블로그·인스타그램 글 초안을 만들었습니다.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(body) {
     setBusy(true); setError(''); setNotice('');
@@ -118,10 +145,31 @@ export default function KakaoworkPage() {
         </section>
       )}
 
+      {state && (
+        <section className={styles.card}>
+          <h2>사진·메모로 글 초안 만들기</h2>
+          <p className={styles.hint}>현장 사진과 메모(지역, 작업 부위, 필름명)를 넣으면 블로그 제목·본문과 인스타그램 캡션 초안이 만들어집니다. 카카오워크 봇으로 보낸 사진도 아래에 함께 모입니다.</p>
+          <form onSubmit={uploadDraft} className={styles.form}>
+            <label>현장 사진 (최대 10장)
+              <input type='file' accept='image/*' multiple
+                onChange={(e) => setUploadFiles([...e.target.files])} />
+            </label>
+            {uploadFiles.length > 0 && <p className={styles.hint}>{uploadFiles.length}장 선택됨</p>}
+            <label>메모
+              <textarea rows={3} value={uploadNote} onChange={(e) => setUploadNote(e.target.value)}
+                placeholder='예: 청라 싱크대 상하부장 갈색에서 영림 PS035 포그그레이' />
+            </label>
+            <button disabled={busy || (!uploadFiles.length && !uploadNote.trim())}>
+              {busy ? '초안 만드는 중…' : '글 초안 만들기'}
+            </button>
+          </form>
+        </section>
+      )}
+
       {state?.drafts?.length > 0 && (
         <section className={styles.card}>
-          <h2>받은 사진 글 초안</h2>
-          <p className={styles.hint}>카카오워크로 받은 사진과 메모로 만든 초안입니다. 수정한 뒤 복사해 블로그·인스타그램에 올리세요. 자동 게시는 하지 않습니다.</p>
+          <h2>글 초안 목록</h2>
+          <p className={styles.hint}>앱에서 올리거나 카카오워크로 받은 사진과 메모로 만든 초안입니다. 수정한 뒤 복사해 블로그·인스타그램에 올리세요. 자동 게시는 하지 않습니다.</p>
           {state.drafts.map((d) => {
             const edit = edits[d.id] || d;
             const set = (patch) => setEdits((prev) => ({ ...prev, [d.id]: { ...edit, ...patch } }));
@@ -130,10 +178,7 @@ export default function KakaoworkPage() {
                 <p>{date(d.createdAt)} · 사진 {d.photoUrls.length}장 ({d.photoStatus}) · {d.status === 'approved' ? '승인됨' : d.status === 'needs_note' ? '메모 필요' : d.status === 'awaiting_photos' ? '사진 대기' : '초안'}</p>
                 {d.note && <p>메모: {d.note}</p>}
                 {d.photoError && <p className={styles.error}>사진 일부를 받지 못했습니다: {d.photoError}</p>}
-                <div>{d.photoUrls.map((url) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={url} src={url} alt='받은 현장 사진' style={{ maxWidth: 220, marginRight: 8, borderRadius: 8 }} />
-                ))}</div>
+                <DraftPhotos urls={d.photoUrls} />
                 <label>블로그 제목
                   <input value={edit.blogTitle} onChange={(e) => set({ blogTitle: e.target.value })} />
                 </label>
@@ -155,5 +200,45 @@ export default function KakaoworkPage() {
         </section>
       )}
     </main>
+  );
+}
+
+
+// Photos come from the authenticated admin route, so they are fetched with
+// the session token and shown as blob URLs (also enables download).
+function DraftPhotos({ urls }) {
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    let live = true;
+    const objectUrls = [];
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) return;
+      const loaded = [];
+      for (const url of urls || []) {
+        try {
+          const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+          if (!response.ok) continue;
+          const objectUrl = URL.createObjectURL(await response.blob());
+          objectUrls.push(objectUrl);
+          loaded.push({ url, objectUrl });
+        } catch { /* skip unreadable photo */ }
+      }
+      if (live) setItems(loaded);
+    })();
+    return () => { live = false; objectUrls.forEach((u) => URL.revokeObjectURL(u)); };
+  }, [urls]);
+  if (!items.length) return null;
+  return (
+    <div>
+      {items.map((item, i) => (
+        <span key={item.url} style={{ display: 'inline-block', marginRight: 8, textAlign: 'center' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.objectUrl} alt='받은 현장 사진' style={{ maxWidth: 220, borderRadius: 8, display: 'block' }} />
+          <a href={item.objectUrl} download={`kakaowork-photo-${i + 1}.jpg`}>사진 {i + 1} 다운로드</a>
+        </span>
+      ))}
+    </div>
   );
 }

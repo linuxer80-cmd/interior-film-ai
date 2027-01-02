@@ -50,10 +50,23 @@ test('complex name and defect wording are stripped from copy', () => {
   assert.doesNotMatch(sanitizeMemo(memo), /롯데캐슬|떨어지는|아파트/);
   const d = draftFromNote(memo, 2);
   assert.doesNotMatch(d.blogTitle + d.blogBody + d.instagramCaption, /롯데캐슬|떨어지는/);
-  assert.match(d.blogBody, /영림px449|영림PX449/i);
+  assert.match(d.blogBody, /영림 ?PX449/i);
 });
 
 test('payload meta reads top-level conversation, user, text', () => {
   const m = payloadMeta({ conversation_id: 11, user_id: 22, text: ' 청라 싱크대 ' });
   assert.deepEqual(m, { conversationId: '11', userId: '22', text: '청라 싱크대' });
+});
+
+test('draft parses region, part, film and builds structured body', () => {
+  const d = draftFromNote('송도 갈색 싱크대 상하부장 영림 PS035 포그그레이', 6);
+  assert.match(d.blogTitle, /송도 싱크대/);
+  assert.match(d.blogTitle, /영림 PS035/);
+  for (const section of ['시공 전 고민', '작업 과정', '완성 후 변화', '사진 견적 안내', '카카오톡 intefilm']) {
+    assert.match(d.blogBody, new RegExp(section));
+  }
+  assert.match(d.blogBody, /필름이 겹쳐지는 부분/);
+  assert.doesNotMatch(d.blogBody, /만원|AS|에이에스/);
+  assert.match(d.instagramCaption, /#송도인테리어필름/);
+  assert.match(d.instagramCaption, /사진 보내주세요/);
 });
